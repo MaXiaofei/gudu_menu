@@ -57,6 +57,7 @@ public class DishLibraryAppService {
         LocalDateTime now = LocalDateTime.now(clock);
         dishService.update(new UpdateWrapper<Dish>().eq("id", dishId)
                 .set("offline_at", now).set("offline_reason", why).set("offline_by", operatorId));
+        dishService.invalidateKnowledge(dishId);
         DishService.bumpCatalogEpoch();
         logs.save(OperationLog.record(operatorId, OperationAction.OFFLINE_DISH, dishId, why, d.getName(), now));
         d.setOfflineAt(now);
@@ -71,6 +72,7 @@ public class DishLibraryAppService {
         if (!d.isOffline()) throw new BizException("这道菜没有下架");
         dishService.update(new UpdateWrapper<Dish>().eq("id", dishId)
                 .set("offline_at", null).set("offline_reason", null).set("offline_by", null));
+        dishService.invalidateKnowledge(dishId);
         DishService.bumpCatalogEpoch();
         logs.save(OperationLog.record(operatorId, OperationAction.ONLINE_DISH, dishId, reason, d.getName(),
                 LocalDateTime.now(clock)));

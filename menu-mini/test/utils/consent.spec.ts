@@ -1,3 +1,4 @@
+import { featureState } from '@/utils/featureSwitch'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { request } from '@/utils/request'
 import { hasConsent, setConsent, clearConsent, reportConsent, LEGAL_VERSION, CONSENT_KEY } from '@/utils/consent'
@@ -7,6 +8,7 @@ import { __testUni } from '../setup'
 // prototype-ui-rollout 1.16：勾选协议前不发起任何登录（含 401 静默自愈的 wx.login）。
 describe('utils/consent 协议同意', () => {
   beforeEach(() => {
+    featureState.known = featureState.verified = featureState.aiMaster = true
     __testUni.resetStorage()
     resetPromptState()
     vi.mocked(__testUni.mocks.showModal).mockClear()

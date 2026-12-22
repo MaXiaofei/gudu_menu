@@ -89,6 +89,25 @@ class VisionJobAppServiceTest {
     }
 
     @Test
+    void 排队期间关停不调用识别供应商() throws Exception {
+        VisionProvider provider = mock(VisionProvider.class);
+        VisionJobAppService service = newService(provider);
+        var switches = mock(com.gudu.xsd.modules.featureswitch.application.FeatureSwitchAppService.class);
+        var mp = com.gudu.xsd.modules.featureswitch.domain.model.Platform.MP;
+        var key = com.gudu.xsd.modules.featureswitch.domain.model.FeatureKey.VISION;
+        when(switches.isEnabled(key, mp)).thenReturn(true, false);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "switches", switches);
+        List<Runnable> queued = new ArrayList<>();
+        Method executor = VisionJobAppService.class.getDeclaredMethod("useExecutor", Executor.class);
+        executor.setAccessible(true);
+        executor.invoke(service, (Executor) queued::add);
+        service.create(7L, "FRIDGE", IMG, mp);
+        assertThat(queued).hasSize(1);
+        queued.get(0).run();
+        verify(provider, never()).recognize(any(), any());
+    }
+
+    @Test
     void 建任务按登录账号计次_超限429且不建任务() {
         svc.setQuotaGate(new com.gudu.xsd.common.security.AiQuotaGate() {
             @Override

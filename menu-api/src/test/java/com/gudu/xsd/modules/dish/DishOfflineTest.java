@@ -221,7 +221,7 @@ class DishOfflineTest {
 
     @Test
     void 语义检索_命中的下架菜不返回() {
-        DishVectorService vec = new DishVectorService(null, null, dishMapper, null, null, null, null, null);
+        DishVectorService vec = new DishVectorService(dishMapper, null, null);
         when(dishMapper.selectBatchIds(anyCollection())).thenReturn(
                 List.of(dish(1L, "在售", null, false), dish(3L, "下架", null, true)));
         Document a = new Document("a", Map.of("dishId", 1L, "name", "在售"));

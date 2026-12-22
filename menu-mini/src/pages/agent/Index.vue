@@ -2,8 +2,7 @@
   <page-meta :page-style="gdThemeStyle" />
   <!-- 咕嘟首屏（prototype Agent）：问候 → 咕嘟开场 → 今晚首推 → 快到期提醒 → 快捷提问 → 最近会话；底部输入栏。
        数据：/agent/suggestions（新后端）；不可用时回退 /recommend/home，页面不空白。 -->
-  <!-- 游客或咕嘟助手关停（个人主体不提供 AI）：本 Tab 在 tabBar 上改名「推荐」，整页渲染推荐内容，不再显示暂停提示页。
-       tabBar 是静态配置不能删 Tab，文字 / 图标由 utils/theme.syncAgentTab 同步。 -->
+  <!-- 旧助手兼容页面。微信停用时底栏直接移除该项，保留旧路径的普通推荐回退。 -->
   <recommend-view v-if="recoMode" ref="recoRef" tab />
   <view v-else class="page">
     <ui-tab-header :title="title">

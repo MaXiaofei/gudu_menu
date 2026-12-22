@@ -1,5 +1,7 @@
 package com.gudu.xsd.modules.agent.interfaces;
 
+import cn.dev33.satoken.stp.StpUtil;
+import com.gudu.xsd.modules.dish.knowledge.RecipeEvaluation;
 import com.gudu.xsd.common.R;
 import com.gudu.xsd.common.security.RequireAdmin;
 import com.gudu.xsd.modules.agent.application.AgentTraceAppService;
@@ -35,6 +37,7 @@ public class AdminAgentController {
 
     private final AgentTraceAppService traces;
     private final AssessAppService assess;
+    private final RecipeEvaluation recipeEvaluation;
 
     @Operation(summary = "调用链列表（rating=-1 只看差评）")
     @GetMapping("/traces")
@@ -79,8 +82,24 @@ public class AdminAgentController {
     @PostMapping("/eval/runs")
     public R<Map<String, Object>> run(@RequestBody(required = false) Map<String, Object> body) {
         Map<String, Object> b = body == null ? Map.of() : body;
+        if ("recipe".equals(b.get("type"))) {
+            return R.ok(recipeEvaluation.start(StpUtil.getLoginIdAsLong(), b));
+        }
+        if (b.containsKey("type") || b.containsKey("confirmation") || b.containsKey("maxNano")) {
+            throw new com.gudu.xsd.common.BizException("无法识别评测类型");
+        }
         return R.ok(assess.startRun(str(b.get("promptVersion")), str(b.get("provider")), str(b.get("split")),
                 b.get("runs") instanceof Number n ? n.intValue() : null));
+    }
+
+    @GetMapping(value = "/eval/runs", params = "type=recipe")
+    public R<List<Map<String, Object>>> recipeRuns() {
+        return R.ok(recipeEvaluation.runs(StpUtil.getLoginIdAsLong()));
+    }
+
+    @GetMapping(value = "/eval/runs/{id}/failures", params = "type=recipe")
+    public R<List<Map<String, Object>>> recipeFailures(@PathVariable String id) {
+        return R.ok(recipeEvaluation.failures(StpUtil.getLoginIdAsLong(), id));
     }
 
     @Operation(summary = "评测运行列表")
@@ -96,7 +115,7 @@ public class AdminAgentController {
     }
 
     @Operation(summary = "设为基线")
-    @PostMapping("/eval/runs/{id}/baseline")
+    @PostMapping(value = "/eval/runs/{id}/baseline", params = "!type")
     public R<Map<String, Object>> baseline(@PathVariable Long id) {
         assess.markBaseline(id);
         return R.ok(Map.of());

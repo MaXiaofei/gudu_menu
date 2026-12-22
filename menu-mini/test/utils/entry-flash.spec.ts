@@ -27,7 +27,7 @@ const tpl = (p: string) => {
   return s.slice(0, s.indexOf('<script'))
 }
 const reply = (data: any) =>
-  vi.mocked(__testUni.mocks.request).mockResolvedValueOnce({ statusCode: 200, data: { code: 0, msg: 'x', data } } as any)
+  vi.mocked(__testUni.mocks.request).mockResolvedValueOnce({ statusCode: 200, data: { code: 0, msg: 'x', data: { aiMaster: true, ...data } } } as any)
 const setCache = (v: Record<FeatureName, boolean>) => (globalThis as any).uni.setStorageSync(FEATURE_CACHE_KEY, v)
 
 beforeEach(() => {
@@ -42,6 +42,7 @@ beforeEach(() => {
     together: true,
     familyInvite: true,
   })
+  featureState.aiMaster = true
   featureState.known = false
   ;(featureState as any).failed = false
   vi.mocked(__testUni.mocks.request).mockReset()
@@ -64,7 +65,7 @@ describe('entryOn / featureCover 判断', () => {
     expect(featureCover(n)).toBe('paused')
     featureState.known = false
     ;(featureState as any).failed = true
-    expect(featureCover(n)).toBe(null)
+    expect(featureCover(n)).toBe('paused')
   })
 
   it('缓存为关的冷启动首帧：入口隐藏，覆盖层直接是暂停（不先闪正常）', () => {
@@ -92,7 +93,7 @@ describe('entryOn / featureCover 判断', () => {
     vi.mocked(__testUni.mocks.request).mockRejectedValueOnce(new Error('net'))
     await loadFeatureSwitches()
     expect(entryOn('vision')).toBe(false)
-    expect(featureCover('vision')).toBe(null)
+    expect(featureCover('vision')).toBe('paused')
   })
 
   it('failClosed：拉取失败且无缓存也显示暂停（评价页兜底）', () => {
@@ -244,12 +245,12 @@ describe('暂停页：未知时不先闪暂停提示', () => {
     expect(el.querySelector('.ap')).toBeNull()
     featureStatus.vision = false
     await nextTick()
-    expect(el.textContent).toContain('拍照识别暂停服务')
+    expect(el.textContent).toContain('此服务暂不可用')
   })
 
   it('ui-agent-paused：未知=加载态且无 agent-paused 标记；已知关=暂停', async () => {
     const el = await mount(UiAgentPaused, {})
-    expect(el.querySelector('[data-testid="agent-paused"]')).toBeNull()
+    expect(el.querySelector('.state[data-mode="loading"]')).not.toBeNull()
     expect(el.textContent).not.toContain('暂停服务')
     featureState.known = true
     featureStatus.agentChat = false
@@ -261,7 +262,7 @@ describe('暂停页：未知时不先闪暂停提示', () => {
     setCache({ agentChat: true, cookAsk: true, vision: false, mealPlan: true })
     restoreFeatureSwitches()
     const el = await mount(UiFeaturePaused, { feature: 'vision' })
-    expect(el.textContent).toContain('拍照识别暂停服务')
+    expect(el.textContent).toContain('此服务暂不可用')
     reply({ agentChat: true, cookAsk: true, vision: true, mealPlan: true })
     await loadFeatureSwitches()
     await nextTick()

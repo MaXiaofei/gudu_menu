@@ -2,7 +2,7 @@
   <page-meta :page-style="gdThemeStyle" />
   <!-- 家庭页（multi-tenant-family F.1）：当前家庭、成员与角色、邀请、退出 / 转让 / 解散。 -->
   <view class="page">
-    <ui-back-header title="我的家庭" subtitle="一起做饭吃饭的一家人，数据只在家里共享">
+    <ui-back-header title="我的家庭" subtitle="管理家庭成员、共享与隐私授权">
       <template #action>
         <text class="row-act" data-testid="family-switch-entry" @click="goSwitch">切换</text>
       </template>
@@ -17,6 +17,19 @@
           <text class="fam-sub">{{ detail.members.length }} 位成员 · 我是{{ roleLabel(detail.myRole) }}</text>
         </view>
         <text v-if="manage" class="row-act" data-testid="family-rename" @click="onRename">改名</text>
+      </view>
+
+      <view v-if="recipe.status.value && (entryOn('agentChat') || (recipe.status.value.canManage && recipe.status.value.enabled))" class="card" data-testid="recipe-consent">
+        <text class="group-title">{{ entryOn('agentChat') ? '菜谱检索授权' : '隐私授权' }}</text>
+        <text class="note">{{ recipe.status.value.enabled ? '已授权 · 至 ' + recipe.status.value.expiresAt?.replace('T', ' ').slice(0, 16) : '未授权' }}</text>
+        <view v-if="recipe.status.value.canManage" class="row">
+          <text v-if="entryOn('agentChat')" class="row-act" :class="{ disabled: recipe.busy.value }" @click="recipe.act(false)">{{ recipe.status.value.enabled ? '查看告知并续期' : '查看告知并授权' }}</text>
+          <text v-if="recipe.status.value.enabled" class="row-act" @click="recipe.act(true)">撤回授权</text>
+        </view>
+      </view>
+      <view v-else-if="recipe.failed.value && (entryOn('agentChat') || detail.myRole === 'OWNER')" class="card">
+        <text class="note">授权状态读取失败</text>
+        <text class="row-act" @click="recipe.load()">重试</text>
       </view>
 
       <view class="card">
@@ -96,7 +109,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { onShareAppMessage, onShow } from '@dcloudio/uni-app'
+import { onHide, onShareAppMessage, onShow } from '@dcloudio/uni-app'
 import { entryOn, loadFeatureSwitches } from '@/utils/featureSwitch'
 import {
   changeMemberRole,
@@ -116,6 +129,7 @@ import { ensureAccountId } from '@/api/account'
 import { useFamilyStore } from '@/store/family'
 import { canManage, FAMILY_SWITCH_PAGE, invitePath, roleLabel } from '@/utils/family'
 import { confirm, fmt, inputModal } from './parts/dialog'
+import { useRecipeConsent } from './parts/recipeConsent'
 
 const store = useFamilyStore()
 const loading = ref(true)
@@ -124,6 +138,17 @@ const detail = ref<FamilyDetail | null>(null)
 const fresh = ref<InvitationView | null>(null)
 const me = ref<number | null>(null)
 const pickTransfer = ref(false)
+const recipe = useRecipeConsent(
+  () => detail.value?.id,
+  () => detail.value?.name || '',
+  () => entryOn('agentChat'),
+  confirm,
+)
+let loadGeneration = 0
+onHide(() => {
+  loadGeneration++
+  recipe.reset()
+})
 
 const manage = computed(() => canManage(detail.value?.myRole))
 const activeInvites = computed(() =>
@@ -139,14 +164,22 @@ onShow(() => {
 })
 
 async function load() {
-  loading.value = !detail.value
+  const seq = ++loadGeneration
+  recipe.reset()
+  detail.value = null
+  loading.value = true
   try {
-    me.value = await ensureAccountId()
-    detail.value = await currentFamilyDetail()
+    const account = await ensureAccountId()
+    const family = await currentFamilyDetail()
+    if (seq !== loadGeneration) return
+    me.value = account
+    detail.value = family
+    void recipe.load()
   } catch {
-    detail.value = null
+    if (seq === loadGeneration) detail.value = null
+  } finally {
+    if (seq === loadGeneration) loading.value = false
   }
-  loading.value = false
 }
 
 onShareAppMessage((res: any) => {

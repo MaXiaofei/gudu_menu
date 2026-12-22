@@ -17,7 +17,7 @@ import { reactive } from 'vue'
 import { DEFAULT_SKIN, SKINS, skinCssVars, type SkinPalette } from '@/styles/tokens.generated'
 import { TABS } from '@/utils/nav'
 import { AGENT_TAB_ITEMS, agentTabState, resolveAgentTabMode, type AgentTabMode } from '@/utils/agentTab'
-import { featureState, featureStatus, onFeatureStatusChange } from '@/utils/featureSwitch'
+import { featureState, entryOn, onFeatureStatusChange } from '@/utils/featureSwitch'
 
 /** 皮肤 key（cream / matcha / …，以 tokens.json 为准）。 */
 export type ThemeName = string
@@ -110,13 +110,27 @@ export function applyTabBar(name: ThemeName = themeState.name): void {
  */
 export function syncAgentTab(): AgentTabMode {
   agentTabState.mode = currentAgentTabMode()
+  // 微信原生自定义底栏读取此状态，首次默认不显示智能入口。
+  // #ifdef MP-WEIXIN
+  try {
+    const app = getApp() as any
+    app.globalData = app.globalData || {}
+    app.globalData.gdTabState = { agent: agentTabState.mode === 'agent', skin: themeState.name, color: THEMES[normalizeTheme(themeState.name)].primaryDeep, caption: THEMES[normalizeTheme(themeState.name)].caption, background: THEMES[normalizeTheme(themeState.name)].card }
+    const pages = getCurrentPages() as any[]
+    const page = pages[pages.length - 1]
+    ;(page?.$scope?.getTabBar?.() || page?.$vm?.$scope?.getTabBar?.() || page?.getTabBar?.())?.refresh()
+    if (agentTabState.mode !== 'agent' && (featureState.verified || featureState.failed) && (page?.route || page?.$page?.route) === 'pages/agent/Index') {
+      uni.switchTab({ url: '/pages/dish/List' })
+    }
+  } catch { /* 页面栈尚未创建 */ }
+  // #endif
   applyTabBar()
   return agentTabState.mode
 }
 
 /** 按登录态与开关实时算出的模式（applyTabBar 每次都重算，换主题 / 任何时序都不会用到过期模式）。 */
 function currentAgentTabMode(): AgentTabMode {
-  return resolveAgentTabMode(!!uni.getStorageSync('token'), featureStatus.agentChat, featureState.known)
+  return resolveAgentTabMode(!!uni.getStorageSync('token'), entryOn('agentChat'), featureState.known)
 }
 
 // 开关状态变化（拉取完成 / 收到 5032 / 恢复缓存）立即同步标签，不依赖各页面记得调用
@@ -157,7 +171,7 @@ export function setTheme(name: ThemeName): void {
   } catch {
     // ignore
   }
-  applyTabBar(n)
+  syncAgentTab()
   applyH5(n)
 }
 

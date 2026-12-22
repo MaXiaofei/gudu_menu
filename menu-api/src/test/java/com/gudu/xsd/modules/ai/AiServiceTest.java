@@ -105,10 +105,10 @@ class AiServiceTest {
         // 理由 enrich：口味相近在最前，原规则理由保留
         assertThat(out.get(0).reasons().get(0)).contains("番茄炒蛋");
         assertThat(out.get(0).reasons()).anyMatch(r -> r.contains("蛋白"));
-        // 召回 query 带偏好 + 画像
+        // 召回只发送本次偏好
         var cq = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(dishVectorService).semanticSearch(cq.capture(), anyInt(), any(), any());
-        assertThat(cq.getValue()).contains("清淡下饭").contains("口味类似");
+        assertThat(cq.getValue()).isEqualTo("清淡下饭");
     }
 
     @Test
@@ -128,9 +128,11 @@ class AiServiceTest {
         when(menuRecommender.recommend(any(), any(), any(), any(), anyLong()))
                 .thenReturn(List.of());
 
+        when(dishService.latestDishes(100)).thenReturn(List.of(dish(10L, "A"), dish(11L, "B")));
         var req = new MenuRecommendRequest(1L, "DAY", null, null, null, null, null, null);
         svc.recommendMenu(req);
 
+        verifyNoInteractions(dishVectorService);
         // 两道召回菜都被查询进候选（无排除）
         verify(dishService).getById(10L);
         verify(dishService).getById(11L);
@@ -150,7 +152,8 @@ class AiServiceTest {
     @Test
     void 关闭个性化_默认推荐不读口味画像_只推最新录入() {
         when(dishService.count()).thenReturn(100L);
-        when(dishService.latestDishes(3)).thenReturn(List.of(dish(20L, "新菜")));
+        when(dishService.latestDishes(100)).thenReturn(List.of(dish(20L, "新菜")));
+        when(dishService.getById(20L)).thenReturn(dish(20L, "新菜"));
         when(dishQueryService.nutrition(anyLong(), any())).thenReturn(java.util.Map.of());
 
         var out = svc.defaultRecommend(1L, 3, false);

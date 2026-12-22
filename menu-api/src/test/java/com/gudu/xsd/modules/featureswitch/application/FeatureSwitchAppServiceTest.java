@@ -114,13 +114,13 @@ class FeatureSwitchAppServiceTest {
         assertThat(app.recipeWrite() && app.dishDrafts() && app.shoppingShare() && app.review())
                 .as("页面入口与 AI 独立，App 默认也开").isTrue();
         // 13 类 × 2 端 = 26 行
-        assertThat(svc.viewAll()).hasSize(26).allMatch(v -> v.updatedBy() == null);
+        assertThat(svc.viewAll()).hasSize(27).allMatch(v -> v.updatedBy() == null);
     }
 
     @Test
     void 读库失败且从未读到_按端默认_小程序开App关_读到过则沿用() {
         repo.failing = true;
-        assertThat(svc.isEnabled(FeatureKey.AGENT_CHAT, MP)).isTrue();
+        assertThat(svc.isEnabled(FeatureKey.AGENT_CHAT, MP)).isFalse();
         assertThat(svc.isEnabled(FeatureKey.AGENT_CHAT, APP)).isFalse();
         // 已读到过 App 开：TTL 过后读库失败沿用上次值
         repo.failing = false;
@@ -236,8 +236,8 @@ class FeatureSwitchAppServiceTest {
     @Test
     void 一键关闭某端全部_逐个留痕_另一端不动() {
         var views = svc.setAll(7L, "mp", false, "提审要求");
-        assertThat(views).hasSize(6).allMatch(v -> !v.enabled() && v.platform().equals("mp"));
-        assertThat(repo.logs).hasSize(6).allMatch(l -> l.key().endsWith(".mp") && "提审要求".equals(l.reason()));
+        assertThat(views).hasSize(1).allMatch(v -> !v.enabled() && v.platform().equals("mp"));
+        assertThat(repo.logs).hasSize(1).allMatch(l -> l.key().endsWith(".mp") && "提审要求".equals(l.reason()));
         for (FeatureKey f : FeatureKey.aiKeys()) {
             assertThat(svc.isEnabled(f, MP)).isFalse();
             assertThat(svc.isEnabled(f, APP)).isFalse(); // App 默认关，不受影响
@@ -247,6 +247,22 @@ class FeatureSwitchAppServiceTest {
         }
         svc.setAll(7L, "mp", true, null);
         for (FeatureKey f : FeatureKey.aiKeys()) assertThat(svc.isEnabled(f, MP)).isTrue();
+    }
+
+    @Test
+    void 总控关闭不能被子项打开_恢复保留原值_读取失败关闭() {
+        svc.set(7L, FeatureKey.VISION.key(MP), false, "测试");
+        svc.setAll(7L, "mp", false, "关停");
+        svc.set(7L, FeatureKey.AGENT_CHAT.key(MP), true, null);
+        var status = svc.publicStatus(MP);
+        assertThat(status.aiMaster() || status.agentChat() || status.vision()).isFalse();
+        assertThat(status.familyInvite()).isTrue();
+        svc.setAll(7L, "mp", true, null);
+        assertThat(svc.publicStatus(MP).agentChat()).isTrue();
+        assertThat(svc.publicStatus(MP).vision()).isFalse();
+        repo.failing = true;
+        assertThat(svc.miniAiEnabled()).isFalse();
+        assertThat(svc.isEnabled(FeatureKey.AGENT_CHAT, MP)).isFalse();
     }
 
     @Test
@@ -274,7 +290,7 @@ class FeatureSwitchAppServiceTest {
 
         clock.advance(FeatureSwitchAppService.CACHE_TTL.minusSeconds(1));
         assertThat(svc.isEnabled(FeatureKey.AGENT_CHAT, MP)).isTrue();
-        assertThat(repo.loads).isEqualTo(loads);
+        assertThat(repo.loads).isEqualTo(loads + 1); // 总控实时读取，子项命中缓存
 
         clock.advance(Duration.ofSeconds(1));
         assertThat(svc.isEnabled(FeatureKey.AGENT_CHAT, MP)).isFalse();
@@ -283,7 +299,7 @@ class FeatureSwitchAppServiceTest {
     @Test
     void 读库失败_沿用上次已知值_从未读到视为开() {
         repo.failing = true;
-        assertThat(svc.isEnabled(FeatureKey.AGENT_CHAT, MP)).as("从未读到按开").isTrue();
+        assertThat(svc.isEnabled(FeatureKey.AGENT_CHAT, MP)).as("总控读取失败关闭").isFalse();
         repo.failing = false;
         clock.advance(Duration.ofMinutes(1));
         svc.set(7L, "agent.chat.enabled.mp", false, "测试");

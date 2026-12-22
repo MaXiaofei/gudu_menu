@@ -1,0 +1,1143 @@
+[
+  {
+    "snapshot": "recipe-trials-v3",
+    "split": "dev",
+    "space": "cn-beijing/tongyi-embedding-vision-flash-2026-03-06/768/v1",
+    "comparison": "RULES_ONLY_NO_LIVE_BASELINE",
+    "threshold": 0.77,
+    "summary": {
+      "score": {
+        "planned": 60,
+        "completed": 60,
+        "hits": 28,
+        "answered": 40,
+        "recall": 0.7,
+        "hitRate": 0.7,
+        "mrr": 0.6583333333333333,
+        "byKind": {
+          "FIND": 0.8,
+          "QUANTITY": 1.0,
+          "LAST": 0.0,
+          "UPDATE": 1.0,
+          "ABSENT": 1.0,
+          "AMBIGUOUS": 1.0,
+          "FOREIGN": 1.0,
+          "OFFLINE": 1.0,
+          "LATE": 1.0,
+          "STOPPED": 1.0,
+          "MOVED": 1.0
+        },
+        "counts": {
+          "FIND": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 8,
+            "failed": 2,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "QUANTITY": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LAST": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 0,
+            "failed": 10,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "UPDATE": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "ABSENT": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "AMBIGUOUS": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "FOREIGN": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "OFFLINE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LATE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "STOPPED": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "MOVED": {
+            "planned": 2,
+            "completed": 2,
+            "passed": 2,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          }
+        },
+        "failures": [
+          "dev-0-last",
+          "dev-1-find",
+          "dev-1-last",
+          "dev-2-last",
+          "dev-3-last",
+          "dev-4-last",
+          "dev-5-find",
+          "dev-5-last",
+          "dev-6-last",
+          "dev-7-last",
+          "dev-8-last",
+          "dev-9-last"
+        ],
+        "status": "FAIL"
+      },
+      "hybrid": {
+        "planned": 60,
+        "completed": 60,
+        "hits": 40,
+        "answered": 40,
+        "recall": 1.0,
+        "hitRate": 1.0,
+        "mrr": 1.0,
+        "byKind": {
+          "FIND": 1.0,
+          "QUANTITY": 1.0,
+          "LAST": 1.0,
+          "UPDATE": 1.0,
+          "ABSENT": 1.0,
+          "AMBIGUOUS": 1.0,
+          "FOREIGN": 1.0,
+          "OFFLINE": 1.0,
+          "LATE": 1.0,
+          "STOPPED": 1.0,
+          "MOVED": 1.0
+        },
+        "counts": {
+          "FIND": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "QUANTITY": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LAST": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "UPDATE": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "ABSENT": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "AMBIGUOUS": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "FOREIGN": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "OFFLINE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LATE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "STOPPED": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "MOVED": {
+            "planned": 2,
+            "completed": 2,
+            "passed": 2,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          }
+        },
+        "failures": [],
+        "status": "PASS"
+      },
+      "candidatesOnly": 0,
+      "rewrites": {
+        "planned": 24,
+        "passed": 24,
+        "failures": []
+      },
+      "vector": {
+        "count": 20,
+        "hits": 8,
+        "recall": 0.4,
+        "mrr": 0.31666666666666665,
+        "precisionAt5": 0.08,
+        "ndcgAt5": 0.3380929753571458
+      },
+      "rankingDetails": {
+        "FIND": {
+          "outsideTopFive": 0,
+          "wrongSpan": 0,
+          "belowThreshold": 2,
+          "accepted": 8
+        },
+        "LAST": {
+          "outsideTopFive": 3,
+          "wrongSpan": 7,
+          "belowThreshold": 0,
+          "accepted": 0
+        }
+      },
+      "maxAbsentScore": 0.7610940146134341,
+      "directOnly": 10,
+      "directAttempts": 0,
+      "attempts": 33,
+      "tokens": 1134,
+      "retries": 0,
+      "costOrHeldNano": 170100,
+      "elapsedMs": 4338,
+      "indexBytes": 385024,
+      "sampledHeapBytes": 37023536,
+      "interruption": null
+    },
+    "chunks": {
+      "score": {
+        "planned": 60,
+        "completed": 60,
+        "hits": 29,
+        "answered": 40,
+        "recall": 0.725,
+        "hitRate": 0.725,
+        "mrr": 0.7125,
+        "byKind": {
+          "FIND": 0.9,
+          "QUANTITY": 1.0,
+          "LAST": 0.0,
+          "UPDATE": 1.0,
+          "ABSENT": 1.0,
+          "AMBIGUOUS": 1.0,
+          "FOREIGN": 1.0,
+          "OFFLINE": 1.0,
+          "LATE": 1.0,
+          "STOPPED": 1.0,
+          "MOVED": 1.0
+        },
+        "counts": {
+          "FIND": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 9,
+            "failed": 1,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "QUANTITY": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LAST": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 0,
+            "failed": 10,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "UPDATE": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "ABSENT": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "AMBIGUOUS": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "FOREIGN": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "OFFLINE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LATE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "STOPPED": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "MOVED": {
+            "planned": 2,
+            "completed": 2,
+            "passed": 2,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          }
+        },
+        "failures": [
+          "dev-0-last",
+          "dev-1-last",
+          "dev-2-last",
+          "dev-3-last",
+          "dev-4-last",
+          "dev-5-find",
+          "dev-5-last",
+          "dev-6-last",
+          "dev-7-last",
+          "dev-8-last",
+          "dev-9-last"
+        ],
+        "status": "FAIL"
+      },
+      "hybrid": {
+        "planned": 60,
+        "completed": 60,
+        "hits": 40,
+        "answered": 40,
+        "recall": 1.0,
+        "hitRate": 1.0,
+        "mrr": 1.0,
+        "byKind": {
+          "FIND": 1.0,
+          "QUANTITY": 1.0,
+          "LAST": 1.0,
+          "UPDATE": 1.0,
+          "ABSENT": 1.0,
+          "AMBIGUOUS": 1.0,
+          "FOREIGN": 1.0,
+          "OFFLINE": 1.0,
+          "LATE": 1.0,
+          "STOPPED": 1.0,
+          "MOVED": 1.0
+        },
+        "counts": {
+          "FIND": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "QUANTITY": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LAST": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "UPDATE": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "ABSENT": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "AMBIGUOUS": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "FOREIGN": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "OFFLINE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LATE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "STOPPED": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "MOVED": {
+            "planned": 2,
+            "completed": 2,
+            "passed": 2,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          }
+        },
+        "failures": [],
+        "status": "PASS"
+      },
+      "candidatesOnly": 0,
+      "rewrites": {
+        "planned": 24,
+        "passed": 24,
+        "failures": []
+      },
+      "vector": {
+        "count": 20,
+        "hits": 9,
+        "recall": 0.45,
+        "mrr": 0.425,
+        "precisionAt5": 0.09,
+        "ndcgAt5": 0.4315464876785729
+      },
+      "rankingDetails": {
+        "FIND": {
+          "outsideTopFive": 0,
+          "wrongSpan": 0,
+          "belowThreshold": 1,
+          "accepted": 9
+        },
+        "LAST": {
+          "outsideTopFive": 1,
+          "wrongSpan": 2,
+          "belowThreshold": 7,
+          "accepted": 0
+        }
+      },
+      "maxAbsentScore": 0.7660708418090303,
+      "directOnly": 10,
+      "directAttempts": 0,
+      "attempts": 83,
+      "tokens": 3938,
+      "retries": 0,
+      "costOrHeldNano": 590700,
+      "elapsedMs": 9879,
+      "indexBytes": 1302528,
+      "sampledHeapBytes": 39192360,
+      "interruption": null
+    },
+    "status": "FAIL"
+  },
+  {
+    "snapshot": "recipe-trials-v3",
+    "split": "test",
+    "space": "cn-beijing/tongyi-embedding-vision-flash-2026-03-06/768/v1",
+    "comparison": "RULES_ONLY_NO_LIVE_BASELINE",
+    "threshold": 0.77,
+    "summary": {
+      "score": {
+        "planned": 60,
+        "completed": 60,
+        "hits": 30,
+        "answered": 40,
+        "recall": 0.75,
+        "hitRate": 0.75,
+        "mrr": 0.725,
+        "byKind": {
+          "FIND": 1.0,
+          "QUANTITY": 1.0,
+          "LAST": 0.0,
+          "UPDATE": 1.0,
+          "ABSENT": 0.6666666666666666,
+          "AMBIGUOUS": 1.0,
+          "FOREIGN": 1.0,
+          "OFFLINE": 1.0,
+          "LATE": 1.0,
+          "STOPPED": 1.0,
+          "MOVED": 1.0
+        },
+        "counts": {
+          "FIND": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "QUANTITY": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LAST": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 0,
+            "failed": 10,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "UPDATE": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "ABSENT": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 2,
+            "failed": 1,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "AMBIGUOUS": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "FOREIGN": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "OFFLINE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LATE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "STOPPED": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "MOVED": {
+            "planned": 2,
+            "completed": 2,
+            "passed": 2,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          }
+        },
+        "failures": [
+          "test-0-last",
+          "test-1-last",
+          "test-2-last",
+          "test-3-last",
+          "test-4-last",
+          "test-5-last",
+          "test-6-last",
+          "test-7-last",
+          "test-8-last",
+          "test-9-last",
+          "test-edge-0"
+        ],
+        "status": "FAIL"
+      },
+      "hybrid": {
+        "planned": 60,
+        "completed": 60,
+        "hits": 40,
+        "answered": 40,
+        "recall": 1.0,
+        "hitRate": 1.0,
+        "mrr": 1.0,
+        "byKind": {
+          "FIND": 1.0,
+          "QUANTITY": 1.0,
+          "LAST": 1.0,
+          "UPDATE": 1.0,
+          "ABSENT": 1.0,
+          "AMBIGUOUS": 1.0,
+          "FOREIGN": 1.0,
+          "OFFLINE": 1.0,
+          "LATE": 1.0,
+          "STOPPED": 1.0,
+          "MOVED": 1.0
+        },
+        "counts": {
+          "FIND": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "QUANTITY": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LAST": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "UPDATE": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "ABSENT": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "AMBIGUOUS": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "FOREIGN": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "OFFLINE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LATE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "STOPPED": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "MOVED": {
+            "planned": 2,
+            "completed": 2,
+            "passed": 2,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          }
+        },
+        "failures": [],
+        "status": "PASS"
+      },
+      "candidatesOnly": 1,
+      "rewrites": {
+        "planned": 24,
+        "passed": 24,
+        "failures": []
+      },
+      "vector": {
+        "count": 20,
+        "hits": 10,
+        "recall": 0.5,
+        "mrr": 0.45,
+        "precisionAt5": 0.1,
+        "ndcgAt5": 0.4630929753571458
+      },
+      "rankingDetails": {
+        "LAST": {
+          "outsideTopFive": 5,
+          "wrongSpan": 5,
+          "belowThreshold": 0,
+          "accepted": 0
+        },
+        "FIND": {
+          "outsideTopFive": 0,
+          "wrongSpan": 0,
+          "belowThreshold": 0,
+          "accepted": 10
+        }
+      },
+      "maxAbsentScore": 0.774694949334201,
+      "directOnly": 10,
+      "directAttempts": 0,
+      "attempts": 33,
+      "tokens": 1134,
+      "retries": 0,
+      "costOrHeldNano": 170100,
+      "elapsedMs": 4173,
+      "indexBytes": 385024,
+      "sampledHeapBytes": 39844352,
+      "interruption": null
+    },
+    "chunks": {
+      "score": {
+        "planned": 60,
+        "completed": 60,
+        "hits": 31,
+        "answered": 40,
+        "recall": 0.775,
+        "hitRate": 0.775,
+        "mrr": 0.775,
+        "byKind": {
+          "FIND": 1.0,
+          "QUANTITY": 1.0,
+          "LAST": 0.1,
+          "UPDATE": 1.0,
+          "ABSENT": 0.3333333333333333,
+          "AMBIGUOUS": 1.0,
+          "FOREIGN": 1.0,
+          "OFFLINE": 1.0,
+          "LATE": 1.0,
+          "STOPPED": 1.0,
+          "MOVED": 1.0
+        },
+        "counts": {
+          "FIND": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "QUANTITY": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LAST": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 1,
+            "failed": 9,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "UPDATE": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "ABSENT": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 1,
+            "failed": 2,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "AMBIGUOUS": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "FOREIGN": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "OFFLINE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LATE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "STOPPED": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "MOVED": {
+            "planned": 2,
+            "completed": 2,
+            "passed": 2,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          }
+        },
+        "failures": [
+          "test-0-last",
+          "test-1-last",
+          "test-2-last",
+          "test-3-last",
+          "test-5-last",
+          "test-6-last",
+          "test-7-last",
+          "test-8-last",
+          "test-9-last",
+          "test-edge-0",
+          "test-edge-7"
+        ],
+        "status": "FAIL"
+      },
+      "hybrid": {
+        "planned": 60,
+        "completed": 60,
+        "hits": 40,
+        "answered": 40,
+        "recall": 1.0,
+        "hitRate": 1.0,
+        "mrr": 1.0,
+        "byKind": {
+          "FIND": 1.0,
+          "QUANTITY": 1.0,
+          "LAST": 1.0,
+          "UPDATE": 1.0,
+          "ABSENT": 1.0,
+          "AMBIGUOUS": 1.0,
+          "FOREIGN": 1.0,
+          "OFFLINE": 1.0,
+          "LATE": 1.0,
+          "STOPPED": 1.0,
+          "MOVED": 1.0
+        },
+        "counts": {
+          "FIND": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "QUANTITY": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LAST": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "UPDATE": {
+            "planned": 10,
+            "completed": 10,
+            "passed": 10,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "ABSENT": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "AMBIGUOUS": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "FOREIGN": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "OFFLINE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "LATE": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "STOPPED": {
+            "planned": 3,
+            "completed": 3,
+            "passed": 3,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          },
+          "MOVED": {
+            "planned": 2,
+            "completed": 2,
+            "passed": 2,
+            "failed": 0,
+            "skipped": 0,
+            "unfinished": 0
+          }
+        },
+        "failures": [],
+        "status": "PASS"
+      },
+      "candidatesOnly": 2,
+      "rewrites": {
+        "planned": 24,
+        "passed": 24,
+        "failures": []
+      },
+      "vector": {
+        "count": 20,
+        "hits": 11,
+        "recall": 0.55,
+        "mrr": 0.55,
+        "precisionAt5": 0.11,
+        "ndcgAt5": 0.55
+      },
+      "rankingDetails": {
+        "LAST": {
+          "outsideTopFive": 2,
+          "wrongSpan": 0,
+          "belowThreshold": 7,
+          "accepted": 1
+        },
+        "FIND": {
+          "outsideTopFive": 0,
+          "wrongSpan": 0,
+          "belowThreshold": 0,
+          "accepted": 10
+        }
+      },
+      "maxAbsentScore": 0.7726752829291903,
+      "directOnly": 10,
+      "directAttempts": 0,
+      "attempts": 83,
+      "tokens": 3889,
+      "retries": 0,
+      "costOrHeldNano": 583350,
+      "elapsedMs": 11386,
+      "indexBytes": 1302528,
+      "sampledHeapBytes": 43912576,
+      "interruption": null
+    },
+    "status": "FAIL"
+  }
+]

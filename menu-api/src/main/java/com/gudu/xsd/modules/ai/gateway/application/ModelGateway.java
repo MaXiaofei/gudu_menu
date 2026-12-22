@@ -1,5 +1,10 @@
 package com.gudu.xsd.modules.ai.gateway.application;
 
+import com.gudu.xsd.common.BizException;
+import com.gudu.xsd.modules.featureswitch.application.FeatureSwitchAppService;
+import com.gudu.xsd.modules.featureswitch.application.MiniAiExecution;
+import com.gudu.xsd.modules.featureswitch.domain.model.FeatureKey;
+import com.gudu.xsd.modules.featureswitch.domain.model.Platform;
 import com.gudu.xsd.modules.ai.gateway.domain.event.GatewayConfigChangedEvent;
 import com.gudu.xsd.modules.ai.gateway.domain.model.CallAttempt;
 import com.gudu.xsd.modules.ai.gateway.domain.model.Capability;
@@ -73,6 +78,32 @@ public class ModelGateway {
     private final Clock clock;
     private final AiBudgetGuard budgetGuard;
 
+    private FeatureSwitchAppService switches;
+
+    @Autowired
+    void setSwitches(FeatureSwitchAppService switches) {
+        this.switches = switches;
+    }
+
+    private void requireProductEnabled(ChatRequest request) {
+        // 内容安全审核与后台诊断独立运行。
+        if ("community_moderation".equals(request.scene()) || "gateway_test".equals(request.scene())
+                || "agent_judge".equals(request.scene())) return;
+        if (switches == null || MiniAiExecution.platform()
+                != Platform.MP) return;
+        var feature = switch (request.scene() == null ? "" : request.scene()) {
+            case "agent" -> FeatureKey.AGENT_CHAT;
+            case "vision" -> FeatureKey.VISION;
+            case "mealplan" -> FeatureKey.MEAL_PLAN;
+            case "community_text" -> FeatureKey.POST_TEXT;
+            case "dish_estimate", "nutrition_fill" -> FeatureKey.ESTIMATE;
+            default -> null;
+        };
+        boolean enabled = feature == null ? switches.miniAiEnabled() : switches.isEnabled(feature,
+                Platform.MP);
+        if (!enabled) throw new BizException(5032, "小程序智能功能暂停服务");
+    }
+
     private volatile Snapshot snapshot;
 
     /** 不设全站花费上限（单测 / 评测夹具）。 */
@@ -111,6 +142,7 @@ public class ModelGateway {
      * 用 {@link Pseudonymizer#of} 完成。
      */
     public ChatResult chat(ChatRequest original) {
+        requireProductEnabled(original);
         ChatRequest request = Pseudonymizer.NONE.mask(original);
         Snapshot s = snapshot();
         ModelRoute route = s.routes().get(request.capability());
@@ -142,6 +174,7 @@ public class ModelGateway {
             }
             Optional<ModelReply> reply = tryCandidate(c, route, request, attempts);
             if (reply.isPresent()) {
+                requireProductEnabled(request);
                 return new ChatResult(reply.get(), c.providerName(), c.modelName(), !isPrimary,
                         System.currentTimeMillis() - started, totalCost(attempts), attempts);
             }
@@ -280,6 +313,7 @@ public class ModelGateway {
         boolean inlined = false;
         int tries = 1 + route.maxRetries();
         for (int i = 0; i < tries; i++) {
+            requireProductEnabled(request);
             long t0 = System.currentTimeMillis();
             Instant at = clock.instant();
             try {
@@ -313,6 +347,7 @@ public class ModelGateway {
     }
 
     private ChatResult runRule(ChatRequest request, List<CallAttempt> attempts, long started, boolean degraded) {
+        requireProductEnabled(request);
         if (request.ruleFallback() == null) {
             throw new ModelUnavailableException("模型暂不可用（" + attempts.size() + " 次尝试均失败）");
         }
@@ -320,6 +355,7 @@ public class ModelGateway {
         ModelReply reply = request.ruleFallback().reply(request);
         record(request, RULE, RULE, true, null, System.currentTimeMillis() - t0, TokenUsage.ZERO, BigDecimal.ZERO,
                 attempts);
+        requireProductEnabled(request);
         return new ChatResult(reply, RULE, RULE, degraded, System.currentTimeMillis() - started,
                 totalCost(attempts), attempts);
     }

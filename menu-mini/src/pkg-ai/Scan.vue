@@ -5,6 +5,7 @@
   <view class="page">
     <!-- 拍照识别紧急关停：整页暂停提示 -->
     <ui-feature-paused feature="vision" />
+    <template v-if="entryOn('vision')">
     <view class="top" :style="{ paddingTop: inset + 'px' }">
       <view class="circle" @click="goBack"><ui-icon name="x" tone="white" :size="18" /></view>
       <text class="top-title">拍照识别</text>
@@ -52,6 +53,7 @@
         <text class="done-txt">完成{{ found.length ? ' ' + found.length : '' }}</text>
       </view>
     </view>
+    </template>
   </view>
 </template>
 
@@ -59,7 +61,7 @@
 import { toastChooseImageFail } from '@/utils/chooseImage'
 import { computed, ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
-import { loadFeatureSwitches } from '@/utils/featureSwitch'
+import { entryOn, loadFeatureSwitches } from '@/utils/featureSwitch'
 import { createJob, pollJob, MODE_LABEL, type VisionItem, type VisionMode } from '@/api/vision'
 import { uploadImage } from '@/api/upload'
 import { navInset } from '@/utils/token'
@@ -134,6 +136,7 @@ function pickImage(sourceType: ('album' | 'camera')[]) {
 }
 
 async function handle(path: string) {
+  if (!entryOn('vision')) return
   shot.value = path
   busy.value = true
   found.value = []
@@ -141,12 +144,13 @@ async function handle(path: string) {
   try {
     stage.value = 'upload'
     const up = await uploadImage(path)
+    if (!entryOn('vision')) return
     imageUrl.value = up.url
     stage.value = 'recognize'
     const { jobId: id } = await createJob({ imageUrl: up.url, mode: mode.value })
     jobId.value = id
     const job = await pollJob(id, { onTick: (j) => alive && (found.value = (j.items || []).filter((x) => x.confidence >= 0.5)) })
-    if (!alive) return
+    if (!alive || !entryOn('vision')) return
     if (job.status === 'FAILED') {
       stage.value = 'failed'
       jobId.value = 0

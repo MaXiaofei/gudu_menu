@@ -44,7 +44,7 @@
         <!-- 正文 + AI 帮写 -->
         <view class="field col">
           <textarea v-model="text" class="text-ipt" maxlength="1000" placeholder="说说怎么做的、哪里容易翻车…" placeholder-class="ph" :auto-height="true" data-testid="post-text" />
-          <view v-if="aiDraft || aiLoading" class="ai-box">
+          <view v-if="entryOn('postText') && (aiDraft || aiLoading)" class="ai-box">
             <view class="ai-head"><ui-icon name="sparkle" tone="primary" :size="14" /><text class="ai-kicker">AI 草稿 · 根据你的食记和菜谱生成</text></view>
             <text class="ai-text">{{ aiDraft }}<text v-if="aiLoading" class="cursor">▍</text></text>
             <view v-if="!aiLoading" class="ai-acts">
@@ -55,7 +55,7 @@
             </view>
           </view>
           <view class="text-foot">
-            <view class="ai-btn" data-testid="ai-write" @click="runAi('default')"><ui-icon name="sparkle" tone="white" :size="14" /><text class="ai-btn-txt">AI 帮我写</text></view>
+            <view v-if="entryOn('postText')" class="ai-btn" data-testid="ai-write" @click="runAi('default')"><ui-icon name="sparkle" tone="white" :size="14" /><text class="ai-btn-txt">AI 帮我写</text></view>
             <text class="count">{{ [...text].length }}/1000</text>
           </view>
         </view>
@@ -122,8 +122,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { ref, watch } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { entryOn, loadFeatureSwitches } from '@/utils/featureSwitch'
 import { aiText, createPost, listTopics, toCoverRatio, validatePost } from '@/api/community'
 import { chooseImages, uploadImage } from '@/api/upload'
 import { searchDishes, type Dish } from '@/api/dish'
@@ -148,6 +149,8 @@ const uploading = ref(false)
 const publishing = ref(false)
 const aiDraft = ref('')
 const aiLoading = ref(false)
+onShow(() => { void loadFeatureSwitches() })
+watch(() => entryOn('postText'), (on) => { if (!on) aiDraft.value = '' })
 const pickerOpen = ref(false)
 const kw = ref('')
 const results = ref<Dish[]>([])
@@ -198,13 +201,13 @@ function setCover(i: number) {
 }
 
 async function runAi(style: 'default' | 'casual' | 'short') {
-  if (aiLoading.value) return
+  if (aiLoading.value || !entryOn('postText')) return
   aiLoading.value = true
   aiDraft.value = ''
   try {
     // 后端 ai-text 的 cookRecordId 与 foodLogId 同源（做菜记录 id）
     const r = await aiText({ dishId: dish.value?.id, cookRecordId: foodLogId.value, imageUrls: images.value.slice(0, 3), style })
-    aiDraft.value = r.text
+    if (entryOn('postText')) aiDraft.value = r.text
   } catch {
     aiDraft.value = ''
   } finally {
@@ -212,6 +215,7 @@ async function runAi(style: 'default' | 'casual' | 'short') {
   }
 }
 function useAi() {
+  if (!entryOn('postText')) return
   text.value = aiDraft.value
   aiDraft.value = ''
 }

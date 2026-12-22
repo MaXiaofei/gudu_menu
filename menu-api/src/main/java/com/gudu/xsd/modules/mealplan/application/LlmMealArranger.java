@@ -57,6 +57,8 @@ public class LlmMealArranger implements MealArranger {
             String raw = model.arrange(prompt(ctx, offered), SCHEMA, ctx.operatorId());
             byDay = accept(parse(raw), ctx, offered);
         } catch (RuntimeException e) {
+            if (e instanceof com.gudu.xsd.common.BizException b
+                    && (b.getCode() == 5032 || b.getCode() == 5035)) throw b;
             log.warn("LLM 排餐失败，退回启发式: {}", e.getMessage());
             return fallback.arrange(ctx);
         }

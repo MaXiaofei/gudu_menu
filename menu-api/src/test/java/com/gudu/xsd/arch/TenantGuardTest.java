@@ -31,6 +31,25 @@ class TenantGuardTest {
 
     /** 手写 SQL 登记（类全名 → 审查结论见注释）。新增手写 SQL 必须先在此登记。 */
     static final Set<String> HANDWRITTEN_SQL_WHITELIST = Set.of(
+            // 菜谱检索：调用边界显式校验当前家庭成员，子表只取已授权父键；系统巡检不向用户暴露原文。
+            "com.gudu.xsd.modules.dish.knowledge.RecipeDatabase",
+            "com.gudu.xsd.modules.dish.knowledge.RecipeCatalog",
+            // 向量候选在截取前限定公共/本家，最终回业务库复查。
+            "com.gudu.xsd.modules.dish.knowledge.RecipeIndex",
+            // 仅实时读取全局 sys_switch 的小程序总控和助手子项，不读取家庭数据。
+            "com.gudu.xsd.modules.featureswitch.application.MiniRecipeGate",
+            // 以下只访问全局版本、后台进度、强开关和计费凭证。
+            "com.gudu.xsd.modules.dish.knowledge.RecipeState",
+            "com.gudu.xsd.modules.dish.knowledge.RecipeWorker",
+            "com.gudu.xsd.modules.dish.knowledge.RecipeBudget",
+            // 独立评测库，仅按当前超管读写其合成评测记录。
+            "com.gudu.xsd.modules.dish.knowledge.RecipeEvaluation",
+            // 主理人操作锁定当前家庭并重验账号、成员和角色。失效清理仅返回家庭与授权版本。
+            "com.gudu.xsd.modules.family.application.FamilyRecipeConsentApi",
+            // 读取前按家庭和授权版本核对放行状态，独立复核实时成员。
+            "com.gudu.xsd.modules.dish.knowledge.RecipeAccess",
+            // 超管凭证绑定操作者和单一范围。系统维护以批次登记的菜为限，重新核对所有权。
+            "com.gudu.xsd.modules.dish.knowledge.RecipeMigration",
             // PG 向量库（独立数据源，不含家庭域表）
             "com.gudu.xsd.config.PgVectorConfig",
             // 运营统计：平台级聚合（仅超管可调），全局计数

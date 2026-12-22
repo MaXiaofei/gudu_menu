@@ -58,24 +58,12 @@ services:
     volumes:
       - pgvector-data:/var/lib/postgresql/data
 
-  # Ollama：本地 embedding（bge-m3，免费无 quota；首次部署需 ollama pull bge-m3）
-  # 端口 11434 暴露给生产复用（方案 B：embedding 无状态可共享，生产省 1.5-2GB 内存）
-  gudu-ollama:
-    image: ollama/ollama
-    container_name: gudu-ollama-staging
-    restart: unless-stopped
-    networks: [staging-net]
-    ports:
-      - "11434:11434"
-    volumes:
-      - ollama-data:/root/.ollama
-
   menu-api:
     build: ./menu-api
     container_name: menu-api-staging
     restart: unless-stopped
     networks: [staging-net]
-    depends_on: [gudu-mysql, gudu-redis, gudu-pgvector, gudu-ollama]
+    depends_on: [gudu-mysql, gudu-redis, gudu-pgvector]
     environment:
       SPRING_PROFILES_ACTIVE: prod
       TZ: Asia/Shanghai
@@ -91,7 +79,19 @@ services:
       GUDU_MEDIA_BASE_URL: https://staging.imxf.cloud
       PGVECTOR_HOST: gudu-pgvector
       PGVECTOR_PASSWORD: ${PGVECTOR_PASSWORD:-gudu_vec_2026}
-      OLLAMA_BASE_URL: http://gudu-ollama:11434
+      DASHSCOPE_API_KEY: "${DASHSCOPE_API_KEY:-}"
+      GUDU_RECIPE_ENABLED: "${GUDU_RECIPE_ENABLED:-false}"
+      GUDU_RECIPE_READ: "${GUDU_RECIPE_READ:-false}"
+      GUDU_RECIPE_MONTH_YUAN: "${GUDU_RECIPE_MONTH_YUAN:-0}"
+      GUDU_RECIPE_NANO_PER_TOKEN: "${GUDU_RECIPE_NANO_PER_TOKEN:-0}"
+      GUDU_RECIPE_MAX_CHUNKS: "${GUDU_RECIPE_MAX_CHUNKS:-0}"
+      GUDU_RECIPE_RELEASE_BATCH: "${GUDU_RECIPE_RELEASE_BATCH:-}"
+      GUDU_RECIPE_CAPACITY_DB_IDENTITY: "${GUDU_RECIPE_CAPACITY_DB_IDENTITY:-}"
+      GUDU_RECIPE_CAPACITY_FREE_BYTES: "${GUDU_RECIPE_CAPACITY_FREE_BYTES:-0}"
+      GUDU_RECIPE_CAPACITY_EXPIRES_MS: "${GUDU_RECIPE_CAPACITY_EXPIRES_MS:-0}"
+      GUDU_RECIPE_BUSINESS_DB_IDENTITY: "${GUDU_RECIPE_BUSINESS_DB_IDENTITY:-}"
+      GUDU_RECIPE_BUSINESS_FREE_BYTES: "${GUDU_RECIPE_BUSINESS_FREE_BYTES:-0}"
+      GUDU_RECIPE_MINIMUM_SCORE: "${GUDU_RECIPE_MINIMUM_SCORE:-1.0}"
       # 测试环境保持放开：接口文档开；上传签名默认不校验（.env 设 STAGING_UPLOAD_SIGN_ENABLED=true + 密钥可在预发演练 A.3）
       GUDU_API_DOCS_ENABLED: "true"
       GUDU_UPLOAD_SIGN_ENABLED: ${STAGING_UPLOAD_SIGN_ENABLED:-false}
@@ -133,4 +133,3 @@ volumes:
   mysql-data:
   uploads:
   pgvector-data:
-  ollama-data:

@@ -1,13 +1,6 @@
 /**
- * 紧急关停（出现内容风险 / 审核要求时由后台按类别、按端一键关闭，默认开）。
- * AI 类别：咕嘟助手 agentChat、问咕嘟 cookAsk、拍照识别 vision、一周餐程 mealPlan；
- * 页面入口（与 AI 独立）：写菜谱 recipeWrite、草稿箱 dishDrafts、采购清单分享 shoppingShare。
- * 后端按 X-Client 判端，小程序拿到的就是「小程序」这一端的状态。
- *
- * - 启动 / 进入相关页时 GET /feature-switches 拉取状态，失败按「开」处理；
- * - 收到业务码 5032（咕嘟助手）/ 5033（问咕嘟）/ 5034（拍照识别）/ 5035（一周餐程）时不弹通用报错，直接切到暂停状态；
- * - 关闭的类别：入口隐藏（页面用 entryOn 判断，未知时也隐藏），对应页面由 ui-feature-paused 显示「XX暂停服务，其他功能不受影响」；
- * - 只拦生成 / 发新消息与对应页面入口，查看已有内容、删除历史、确认 / 撤销动作等不受影响。
+ * 小程序智能功能仅在本次服务端确认总控及对应子项开放后显示。
+ * 独立页面入口仍可恢复缓存。收到关停码时丢弃在途旧响应并通知底栏。
  */
 import { reactive } from 'vue'
 import { bridgedRequest } from './requestBridge'
@@ -16,7 +9,7 @@ export const AGENT_SUSPENDED = 5032
 export const COOK_ASK_SUSPENDED = 5033
 export const VISION_SUSPENDED = 5034
 export const MEALPLAN_SUSPENDED = 5035
-// 5036（营养估算）/ 5037（AI 帮写）不在此处理：小程序没有营养估算入口，AI 帮写失败时走通用 toast（后端文案「AI 帮写暂停服务」）
+// 5036（营养估算）和 5037（发帖帮写）统一在 CODE_TO_FEATURE 处理。
 export const MSG_AGENT_SUSPENDED = '咕嘟助手暂停服务，其他功能不受影响'
 export const MSG_COOK_ASK_SUSPENDED = '问咕嘟暂停服务，跟做模式其他功能照常使用'
 export const MSG_VISION_SUSPENDED = '拍照识别暂停服务，其他功能不受影响'
@@ -30,7 +23,7 @@ export const MSG_TOGETHER_SUSPENDED = '一起吃暂停服务，其他功能不�
 export const MSG_FAMILY_INVITE_SUSPENDED = '家庭邀请暂停服务，其他功能不受影响'
 
 /** AI（featureStatus）与页面入口（entryStatus）分开存放，入口关闭不影响 anyAiEnabled 等 AI 判定。 */
-export type FeatureName = 'agentChat' | 'cookAsk' | 'vision' | 'mealPlan'
+export type FeatureName = 'agentChat' | 'cookAsk' | 'vision' | 'mealPlan' | 'estimate' | 'postText'
 export type EntryName =
   | 'recipeWrite'
   | 'dishDrafts'
@@ -46,6 +39,8 @@ export const SUSPENDED_MESSAGE: Record<FeatureName | EntryName, string> = {
   cookAsk: MSG_COOK_ASK_SUSPENDED,
   vision: MSG_VISION_SUSPENDED,
   mealPlan: MSG_MEALPLAN_SUSPENDED,
+  estimate: '营养估算暂停服务',
+  postText: 'AI 帮写暂停服务',
   recipeWrite: MSG_RECIPE_WRITE_SUSPENDED,
   dishDrafts: MSG_DISH_DRAFTS_SUSPENDED,
   shoppingShare: MSG_SHOPPING_SHARE_SUSPENDED,
@@ -60,9 +55,11 @@ const CODE_TO_FEATURE: Record<number, FeatureName> = {
   [COOK_ASK_SUSPENDED]: 'cookAsk',
   [VISION_SUSPENDED]: 'vision',
   [MEALPLAN_SUSPENDED]: 'mealPlan',
+  5036: 'estimate',
+  5037: 'postText',
 }
 
-const AI_NAMES: FeatureName[] = ['agentChat', 'cookAsk', 'vision', 'mealPlan']
+const AI_NAMES: FeatureName[] = ['agentChat', 'cookAsk', 'vision', 'mealPlan', 'estimate', 'postText']
 const ENTRY_NAMES: EntryName[] = [
   'recipeWrite',
   'dishDrafts',
@@ -79,6 +76,8 @@ export const featureStatus = reactive<Record<FeatureName, boolean>>({
   cookAsk: true,
   vision: true,
   mealPlan: true,
+  estimate: false,
+  postText: false,
 })
 
 /** 页面入口（写菜谱 / 草稿箱 / 采购清单分享）开关，默认开；与 AI 独立。 */
@@ -105,24 +104,25 @@ export const FEATURE_CACHE_KEY = 'feature_switches_cache'
 
 /**
  * 开关状态是否「已知」：本次启动已从服务端拉到过，或本地有上次的缓存。
- * 未知时标签保守显示「推荐」（宁可晚一步出现「咕嘟」，也不能在关停期间闪出「咕嘟」）。
+ * known 可以来自普通入口缓存。智能入口还需要本次确认的 aiMaster。
  */
-export const featureState = reactive({ known: false, failed: false })
+export const featureState = reactive({ known: false, failed: false, aiMaster: false, verified: false })
 
 /**
  * 入口（AI 按钮 / 页面入口）是否显示：状态已知且该类别开才显示，未知时隐藏。
  * featureStatus 默认全是 true，页面绝不能直接用它判断入口显隐，否则开关关闭时入口会在状态拉到前先闪出来。
  */
 export function entryOn(name: FeatureName | EntryName): boolean {
-  return featureState.known && enabledOf(name)
+  return featureState.known && (isEntry(name) || featureState.aiMaster) && enabledOf(name)
 }
 
 /**
  * 页面盖层状态：未知 -> 'loading'（骨架屏，不闪可操作按钮也不闪暂停提示）；已知关 -> 'paused'；已知开 -> null。
- * 默认拉取失败且没有缓存时撤掉盖层（null），页面照常可用（AI 由后端请求拦截兜底）。
+ * 智能功能读取失败时一律关闭。普通入口无缓存时保留原回退行为。
  * failClosed=true 时失败也显示暂停（评价等没有后端拦截的入口用）。
  */
 export function featureCover(name: FeatureName | EntryName, failClosed = false): 'loading' | 'paused' | null {
+  if (!isEntry(name) && (!featureState.known || !featureState.aiMaster)) return featureState.failed || featureState.known ? 'paused' : 'loading'
   if (!featureState.known) {
     if (featureState.failed) return failClosed ? 'paused' : null
     return 'loading'
@@ -141,6 +141,7 @@ export const FEATURE_MAX_STALE_MS = SERVER_CACHE_TTL_MS + FEATURE_POLL_MS
 
 type Listener = () => void
 const listeners = new Set<Listener>()
+let suspensionRefresh = false
 /** 订阅开关状态变化（拉取完成 / 收到暂停码 / 恢复缓存）；返回取消订阅函数。theme.ts 用它实时同步底部标签。 */
 export function onFeatureStatusChange(cb: Listener): () => void {
   listeners.add(cb)
@@ -175,41 +176,68 @@ export function restoreFeatureSwitches(): void {
   } catch {
     return
   }
-  if (!c || typeof c !== 'object' || !AI_NAMES.every((k) => typeof c[k] === 'boolean')) return
-  AI_NAMES.forEach((k) => (featureStatus[k] = c[k]))
+  if (!c || typeof c !== 'object' || !['agentChat', 'cookAsk', 'vision', 'mealPlan'].every((k) => typeof c[k] === 'boolean')) return
+  // 旧缓存只能恢复普通入口。AI 必须等待本次服务端确认。
+  AI_NAMES.forEach((k) => (featureStatus[k] = false))
   // 旧缓存没有三个页面入口：缺省按开
   ENTRY_NAMES.forEach((k) => (entryStatus[k] = typeof c[k] === 'boolean' ? c[k] : true))
   featureState.known = true
+  featureState.aiMaster = false
+  featureState.verified = false
   notify()
 }
 
-/** 5032 ~ 5035 → 切到对应暂停状态；返回是否识别为暂停码。 */
+/** 5032 ~ 5037 → 切到对应暂停状态；返回是否识别为暂停码。 */
 export function noteSuspendedCode(code: unknown): boolean {
   const f = CODE_TO_FEATURE[Number(code)]
   if (!f) return false
+  ++loadSeq // 暂停码之后丢弃此前发出的开关响应
   featureStatus[f] = false
+  // 5032 也可能来自总控关停，先隐藏全部智能入口，再向服务端确认各项状态。
+  if (f === 'agentChat') {
+    featureState.aiMaster = false
+    featureState.verified = false
+    featureState.failed = true
+  }
   if (featureState.known) persist()
   notify()
+  if (f === 'agentChat' && !suspensionRefresh) {
+    suspensionRefresh = true
+    void loadFeatureSwitches().finally(() => { suspensionRefresh = false })
+  }
   return true
 }
 
 /** 某个对话上下文当前是否可发消息：咕嘟助手关停则全部不可发；跟做模式（cook_mode）还需问咕嘟开放（与后端一致）。 */
 export function canSendFor(context?: { page?: string } | null): boolean {
-  if (!featureStatus.agentChat) return false
-  return context?.page === 'cook_mode' ? featureStatus.cookAsk : true
+  if (!entryOn('agentChat')) return false
+  return context?.page === 'cook_mode' ? entryOn('cookAsk') : true
 }
 
 /**
- * 本端是否还有任意一类 AI 在开放（咕嘟助手 / 问咕嘟 / 拍照识别 / 一周餐程）。
- * 协议、成员档案说明据此选版本：四类全关才显示「无 AI 版」，任一开着显示完整版（宁可多披露）。
+ * 本端六类智能功能是否有任一开放。
+ * 协议、成员档案说明据此选版本：六类全关才显示「无 AI 版」，任一开着显示完整版（宁可多披露）。
  */
 export function anyAiEnabled(): boolean {
-  return featureStatus.agentChat || featureStatus.cookAsk || featureStatus.vision || featureStatus.mealPlan
+  // 未经本次服务端确认时，协议保留完整告知。
+  return !featureState.verified || AI_NAMES.some((k) => entryOn(k))
 }
 
 let loadSeq = 0
 let lastAttemptAt = 0
 let inflight: Promise<void> | null = null
+
+/** 回前台先关闭智能入口，待本次服务端确认后恢复。 */
+export function invalidateAiSwitches(): void {
+  ++loadSeq
+  featureState.aiMaster = false
+  featureState.verified = false
+  featureState.failed = false
+  inflight = null
+  lastAttemptAt = 0
+  notify()
+}
+
 
 /** 仅测试用：清节流时钟与在途请求。 */
 export function resetFeatureRefreshClock(): void {
@@ -219,9 +247,9 @@ export function resetFeatureRefreshClock(): void {
 
 /**
  * 拉取本端状态（强制，不节流）。游客（无 token）也拉取：后端 GET /feature-switches 免登录、只返回布尔值
- * （小程序认四类 AI + 三个页面入口），审核员未登录读协议时也要拿到真实状态。
+ * （六类智能功能及普通入口），游客也可获取状态。
  * - 并发时以「最后发起」的请求为准：序号落后的晚到响应直接丢弃，不覆盖新结果；
- * - 失败保持原状（本地缓存的上次结果；没有缓存则仍是「未知」，标签保守显示「推荐」），并通知订阅者按最新登录态重算；
+ * - 失败时关闭智能入口，普通入口保留已知状态，并通知订阅者；
  * - 成功后写入本地缓存。
  */
 export async function loadFeatureSwitches(): Promise<void> {
@@ -229,16 +257,27 @@ export async function loadFeatureSwitches(): Promise<void> {
   lastAttemptAt = Date.now()
   try {
     // 经注入点取 request（避免与 request.ts 循环依赖；小程序不支持动态 import）
-    const r = await bridgedRequest<Partial<Record<FeatureName | EntryName, boolean>> | null>({
-      url: '/feature-switches',
-      method: 'GET',
-      silent: true,
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('开关请求超时')), 8000)
     })
+    let r: Partial<Record<FeatureName | EntryName | 'aiMaster', boolean>> | null
+    try {
+      r = await Promise.race([
+        bridgedRequest<typeof r>({ url: '/feature-switches', method: 'GET', silent: true, timeout: 8000 }),
+        timeout,
+      ])
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
     if (seq !== loadSeq) return // 过期响应
-    featureStatus.agentChat = r?.agentChat !== false
-    featureStatus.cookAsk = r?.cookAsk !== false
-    featureStatus.vision = r?.vision !== false
-    featureStatus.mealPlan = r?.mealPlan !== false
+    featureState.aiMaster = r?.aiMaster === true
+    featureStatus.agentChat = r?.agentChat === true
+    featureStatus.cookAsk = r?.cookAsk === true
+    featureStatus.vision = r?.vision === true
+    featureStatus.mealPlan = r?.mealPlan === true
+    featureStatus.estimate = r?.estimate === true
+    featureStatus.postText = r?.postText === true
     entryStatus.recipeWrite = r?.recipeWrite !== false
     entryStatus.dishDrafts = r?.dishDrafts !== false
     entryStatus.shoppingShare = r?.shoppingShare !== false
@@ -247,11 +286,16 @@ export async function loadFeatureSwitches(): Promise<void> {
     entryStatus.together = r?.together !== false
     entryStatus.familyInvite = r?.familyInvite !== false
     featureState.known = true
-    featureState.failed = false
+    featureState.verified = typeof r?.aiMaster === 'boolean'
+    featureState.failed = !featureState.verified
     persist()
   } catch {
     // 拉取失败不阻塞：沿用已知状态
-    if (seq === loadSeq && !featureState.known) featureState.failed = true
+    if (seq === loadSeq) {
+      featureState.failed = true
+      featureState.aiMaster = false
+      featureState.verified = false
+    }
     if (seq === loadSeq) lastAttemptAt = 0 // 失败不算成功，下次 onShow 立即重试
   }
   if (seq === loadSeq) notify()

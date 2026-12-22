@@ -8,6 +8,7 @@ import { initTheme, syncAgentTab } from '@/utils/theme'
 import { hasConsent, reportConsentIfPending } from '@/utils/consent'
 import {
   loadFeatureSwitches,
+  invalidateAiSwitches,
   refreshFeatureSwitchesThrottled,
   restoreFeatureSwitches,
   startFeaturePolling,
@@ -18,6 +19,7 @@ import { installRouteGuard } from '@/utils/guest'
 
 /** 回前台 / 冷启动首次显示：先按已知状态同步标签，强制拉取，拉完再同步，并开启前台轮询。 */
 export function onAppShow(): Promise<void> {
+  invalidateAiSwitches()
   syncAgentTab()
   startFeaturePolling()
   return loadFeatureSwitches().then(() => {

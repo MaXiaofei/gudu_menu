@@ -48,7 +48,7 @@ public class FeatureSwitchAdminController {
         private String reason;
     }
 
-    /** 某端一键切换全部 AI 类别（如小程序一键关闭全部；关停必须填原因，逐个记日志）。 */
+    /** 小程序切换总控并返回一行回执，其他端批量切换子项。关停必须填原因。 */
     @PutMapping("/batch")
     public R<List<SwitchView>> setAll(@RequestBody BatchReq req) {
         if (req == null || req.getPlatform() == null || req.getEnabled() == null) return R.fail("platform、enabled 不能为空");

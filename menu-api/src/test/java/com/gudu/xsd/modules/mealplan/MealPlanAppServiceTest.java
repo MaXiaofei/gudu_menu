@@ -207,7 +207,19 @@ class MealPlanAppServiceTest {
         org.mockito.Mockito.verifyNoInteractions(catalog);
         // 缺省端按 App 校验
         svc.create(10L, null, null);
-        org.mockito.Mockito.verify(policy).requireEnabled(com.gudu.xsd.modules.featureswitch.domain.model.Platform.APP);
+        org.mockito.Mockito.verify(policy, times(3)).requireEnabled(com.gudu.xsd.modules.featureswitch.domain.model.Platform.APP);
+    }
+
+    @Test
+    void 排餐后关停不保存草稿() {
+        var policy = mock(com.gudu.xsd.modules.mealplan.application.MealPlanSwitchPolicy.class);
+        var mp = com.gudu.xsd.modules.featureswitch.domain.model.Platform.MP;
+        org.mockito.Mockito.doNothing().doThrow(new BizException(5035, "一周餐程暂停服务"))
+                .when(policy).requireEnabled(mp);
+        svc.setSwitchPolicy(policy);
+        assertThatThrownBy(() -> svc.create(10L, null, mp))
+                .isInstanceOfSatisfying(BizException.class, e -> assertThat(e.getCode()).isEqualTo(5035));
+        assertThat(store).isEmpty();
     }
 
     @Test

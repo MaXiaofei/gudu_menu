@@ -127,6 +127,8 @@ export async function request<T = any>(
   opt: UniApp.RequestOptions & {
     guestKey?: string
     _retried?: boolean
+    /** 用户明确确认的写操作不得在登录恢复后自动重放。 */
+    noReplay?: boolean
     /** 失败不弹 toast（可降级的探测性接口用） */
     silent?: boolean
     /** 内容安全拒绝（451/452）时按此场景给友好提示 */
@@ -169,6 +171,10 @@ export async function request<T = any>(
     throw new Error(msg)
   }
   if (body.code === 401) {
+    if (opt.noReplay) {
+      toast('登录状态已变化，请重新查看后操作')
+      throw new Error('登录状态已变化')
+    }
     if (opt.guestKey) {
       // 访客凭证失效：不跳登录，直接抛错由页面提示重新打开邀请
       throw new Error(body.msg || '凭证失效，请重新打开邀请链接')

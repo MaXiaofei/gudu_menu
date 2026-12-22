@@ -2,7 +2,7 @@
  * 咕嘟对话状态（对话页、语音页、跟做模式「问咕嘟」共用）：
  * 发送 → SSE 事件归并到助手消息 → 待确认动作的确认/取消/撤销/过期。
  */
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch, onScopeDispose, getCurrentScope } from 'vue'
 import {
   applyAgentEvent,
   cancelAction,
@@ -27,9 +27,15 @@ export function useAgentChat(opts: { context?: MessageContext } = {}) {
   const sending = ref(false)
   const busyAction = ref('')
   let handle: SseHandle | null = null
+  let generation = 0
+  const unwatch = watch(() => canSendFor(opts.context), (on) => { if (!on) stop() })
+  if (getCurrentScope()) onScopeDispose(() => { unwatch(); stop() })
 
   async function init(id?: string, loadHistory = false) {
-    sessionId.value = id || (await ensureSession())
+    if (!canSendFor(opts.context)) return
+    const next = id || (await ensureSession())
+    if (!canSendFor(opts.context)) return
+    sessionId.value = next
     if (loadHistory) {
       try {
         const page = await listMessages(sessionId.value, null, 30)
@@ -45,6 +51,8 @@ export function useAgentChat(opts: { context?: MessageContext } = {}) {
     if ((!q && !extra.audioFileId) || sending.value) return null
     if (!canSendFor(opts.context)) return null // 紧急关停期间不发新消息
     if (!sessionId.value) await init()
+    if (!canSendFor(opts.context)) return null
+    const current = ++generation
     messages.push({
       messageId: 'local-' + Date.now(),
       role: 'user',
@@ -68,6 +76,7 @@ export function useAgentChat(opts: { context?: MessageContext } = {}) {
         sessionId.value,
         { ...(q ? { text: q } : {}), ...extra, ...(opts.context ? { context: opts.context } : {}) },
         (e) => {
+          if (current !== generation || !canSendFor(opts.context)) return
           applyAgentEvent(reply, e)
           if (e.event === 'done' || e.event === 'error') finish()
         },
@@ -89,6 +98,7 @@ export function useAgentChat(opts: { context?: MessageContext } = {}) {
   }
 
   function stop() {
+    ++generation
     handle?.abort()
     handle = null
     sending.value = false
@@ -97,7 +107,7 @@ export function useAgentChat(opts: { context?: MessageContext } = {}) {
   }
 
   async function confirm(a: PendingAction) {
-    if (busyAction.value) return
+    if (busyAction.value || !canSendFor(opts.context)) return
     busyAction.value = a.actionId
     try {
       const r = await confirmAction(a.actionId)
@@ -128,7 +138,7 @@ export function useAgentChat(opts: { context?: MessageContext } = {}) {
 
   /** 修改待确认动作 → 新动作原位替换旧卡（旧卡作废）。 */
   async function revise(a: PendingAction, args: Record<string, unknown>) {
-    if (busyAction.value) return
+    if (busyAction.value || !canSendFor(opts.context)) return
     busyAction.value = a.actionId
     try {
       const next = await reviseAction(a.actionId, args)

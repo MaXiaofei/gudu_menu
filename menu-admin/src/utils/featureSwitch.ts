@@ -71,6 +71,26 @@ export interface RecentRow extends SwitchChange {
   platform: FeaturePlatform
 }
 
+/** 总控必须由服务端明确返回。旧服务或异常响应不能据子项推断总控。 */
+export function miniAiMaster(states: FeatureSwitchState[]): FeatureSwitchState | null {
+  const rows = states.filter((s) => s.key === 'ai.master.enabled.mp')
+  const row = rows[0]
+  return rows.length === 1 && row?.category === 'aiMaster' && row.platform === 'mp' && typeof row.enabled === 'boolean'
+    ? row : null
+}
+
+/** 保留另一端和未修改项，拒绝把失败或跨端回执呈现为成功。 */
+export function platformUpdate(
+  current: FeatureSwitchState[], updated: FeatureSwitchState[], platform: FeaturePlatform, next: boolean,
+): FeatureSwitchState[] {
+  if (!updated.length || updated.some((s) => s.platform !== platform) ||
+    (platform === 'mp' && miniAiMaster(updated)?.enabled !== next)) {
+    throw new Error('未能确认开关状态，请刷新后核对')
+  }
+  const changes = new Map(updated.map((s) => [s.key, s]))
+  return current.map((s) => changes.get(s.key) ?? s)
+}
+
 /** 最近修改记录：合并全部开关的记录，带类别与端，按时间倒序取前 limit 条。 */
 export function recentChangeRows(states: FeatureSwitchState[], limit = 20): RecentRow[] {
   return states
@@ -81,7 +101,7 @@ export function recentChangeRows(states: FeatureSwitchState[], limit = 20): Rece
 
 /** 各类别关停后用户看到的影响说明。 */
 const IMPACT: Record<string, string> = {
-  咕嘟助手: '用户无法再向咕嘟发新消息（咕嘟页显示「咕嘟助手暂停服务」），跟做模式里的提问同时暂停，已有会话与历史仍可查看、删除',
+  咕嘟助手: '咕嘟入口隐藏，跟做模式里的提问同时暂停，普通菜谱与历史数据保留',
   问咕嘟: '跟做模式里的「问咕嘟」提问暂停（跟做模式提问需咕嘟助手与问咕嘟同时开启），跟做模式其余功能不受影响',
   拍照识别: '无法再新建拍照识别任务（入口隐藏，页面显示「拍照识别暂停服务」），已有识别结果仍可查看、应用',
   一周餐程:
@@ -120,6 +140,20 @@ export function featureConfirmCopy(
 /** 某端一键切换全部的确认文案。 */
 export function platformBatchCopy(platform: FeaturePlatform, nextEnabled: boolean): { title: string; message: string; confirm: string } {
   const p = PLATFORM_LABEL[platform]
+  if (platform === 'mp') {
+    const features = '咕嘟助手、问咕嘟、拍照识别、一周餐程、营养估算、AI 帮写'
+    return nextEnabled
+      ? {
+          title: '恢复小程序智能功能',
+          message: `${features}将按原有设置恢复。单独停用的功能仍关闭，已撤回的家庭授权不会恢复。`,
+          confirm: '按原设置恢复',
+        }
+      : {
+          title: '紧急关停小程序智能功能',
+          message: `隐藏咕嘟导航和智能入口，停止${features}及菜谱索引的新模型请求。普通功能和授权撤回仍可使用。`,
+          confirm: '确认关停',
+        }
+  }
   return nextEnabled
     ? {
         title: `${p}一键恢复全部 AI`,

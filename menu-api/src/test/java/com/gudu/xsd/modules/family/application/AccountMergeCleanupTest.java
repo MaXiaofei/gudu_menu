@@ -60,7 +60,7 @@ class AccountMergeCleanupTest {
 
     @BeforeEach
     void setUp() {
-        listener = new FamilyAccountListener(mock(FamilyAppService.class), families, profiles, refs,
+        listener = new FamilyAccountListener(mock(FamilyAppService.class), mock(FamilyRecipeConsentApi.class), families, profiles, refs,
                 mock(AccountQueryApi.class), mock(com.gudu.xsd.common.privacy.UploadedFileEraser.class), events, clock);
         when(families.findActiveByAccount(P)).thenReturn(List.of());
     }

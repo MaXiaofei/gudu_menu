@@ -15,6 +15,7 @@ import type { FeatureCategory, FeaturePlatform, FeatureSwitchState } from '@/api
 
 // 开关矩阵页：6 类 × 2 端，每端 64 种组合、两端共 4096 种开关状态在矩阵里逐格还原、互不串扰（穷举）；一键操作只作用于所选端。
 const LABEL: Record<FeatureCategory, string> = {
+  aiMaster: '小程序智能功能',
   agentChat: '咕嘟助手',
   cookAsk: '问咕嘟',
   vision: '拍照识别',

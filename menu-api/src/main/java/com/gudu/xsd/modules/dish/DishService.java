@@ -112,9 +112,12 @@ public class DishService extends ServiceImpl<DishMapper, Dish> {
                 dishIngMapper.insert(ing);
             }
         }
-        // 向量库同步（旁路：失败不阻断保存，内部 warn）
+        // 只在当前事务登记版本，向量服务不参与保存。
         vectorService.upsertDish(dishId);
     }
+
+    /** 上下架和内容编辑复用同一个事务内登记点。 */
+    public void invalidateKnowledge(Long id) { vectorService.upsertDish(id); }
 
     private void saveRels(Long dishId, List<Long> dictIds, String relType) {
         if (dictIds == null) return;

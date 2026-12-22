@@ -267,9 +267,9 @@ export function setCurrentSession(id: string): void {
  * 上传语音（小程序录音 mp3）→ audioFileId。
  * 契约只约定 audioFileId；复用 POST /file/upload（multipart，kind=audio），返回 data.id / data.fileId。
  */
-export function uploadAudio(filePath: string): Promise<number> {
+export function uploadAudio(filePath: string, onTask?: (task: { abort(): void }) => void): Promise<number> {
   return new Promise((resolve, reject) => {
-    uni.uploadFile({
+    const task = uni.uploadFile({
       url: `${BASE}/file/upload`,
       filePath,
       name: 'file',
@@ -287,6 +287,7 @@ export function uploadAudio(filePath: string): Promise<number> {
       },
       fail: (e) => reject(new Error(e.errMsg)),
     })
+    onTask?.(task)
   })
 }
 

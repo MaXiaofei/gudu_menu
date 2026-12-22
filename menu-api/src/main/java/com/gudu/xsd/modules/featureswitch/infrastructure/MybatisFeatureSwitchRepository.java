@@ -9,6 +9,9 @@ import com.gudu.xsd.modules.featureswitch.infrastructure.po.FeatureSwitchLogPO;
 import com.gudu.xsd.modules.featureswitch.infrastructure.po.FeatureSwitchPO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -26,6 +29,14 @@ public class MybatisFeatureSwitchRepository implements FeatureSwitchRepository {
         if (po == null) return Optional.empty();
         return Optional.of(new FeatureSwitch(key, po.getEnabled() == null || po.getEnabled() != 0, po.getUpdatedBy(),
                 po.getUpdatedByName(), po.getUpdatedAt(), po.getReason()));
+    }
+
+    /** 挂起调用方事务，避免旧快照与 MyBatis 一级缓存影响关停判定。 */
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED,
+            readOnly = true, rollbackFor = Exception.class)
+    public Optional<FeatureSwitch> loadLatest(String key) {
+        return load(key);
     }
 
     @Override

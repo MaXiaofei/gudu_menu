@@ -35,7 +35,7 @@ import { onAppLaunch, onAppShow, onTabPageShow } from '@/utils/launch'
 vi.mock('@/api/auth', () => ({ silentLogin: vi.fn() }))
 import { silentLogin } from '@/api/auth'
 
-const ALL_ON = { agentChat: true, cookAsk: true, vision: true, mealPlan: true }
+const ALL_ON = { aiMaster: true, agentChat: true, cookAsk: true, vision: true, mealPlan: true }
 const reply = (data: any) =>
   vi.mocked(__testUni.mocks.request).mockResolvedValueOnce({ statusCode: 200, data: { code: 0, msg: 'ok', data } } as any)
 const tabText = () =>

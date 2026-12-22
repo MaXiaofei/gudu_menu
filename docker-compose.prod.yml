@@ -45,21 +45,11 @@ services:
     volumes:
       - pgvector-data:/var/lib/postgresql/data
 
-  # Ollama：生产本地 embedding（2026-08-24 恢复：方案 B 共享预发实测不通——
-  # 生产容器经公网 IP 回环被安全组拦截；本容器 7 周前已部署且 bge-m3 就位，
-  # 同 gudu_default 网络容器名直连，内网零损耗）
-  gudu-ollama:
-    image: ollama/ollama
-    container_name: gudu-ollama-prod
-    restart: unless-stopped
-    volumes:
-      - ollama-data:/root/.ollama
-
   menu-api:
     build: ./menu-api
     container_name: menu-api-prod
     restart: unless-stopped
-    depends_on: [gudu-mysql, gudu-redis, gudu-pgvector, gudu-ollama]
+    depends_on: [gudu-mysql, gudu-redis, gudu-pgvector]
     environment:
       SPRING_PROFILES_ACTIVE: prod
       TZ: Asia/Shanghai
@@ -70,7 +60,19 @@ services:
       PGVECTOR_HOST: gudu-pgvector
       PGVECTOR_PORT: "5432"
       PGVECTOR_PASSWORD: ${PGVECTOR_PASSWORD:-gudu_vec_2026}
-      OLLAMA_BASE_URL: http://gudu-ollama:11434
+      DASHSCOPE_API_KEY: "${DASHSCOPE_API_KEY:-}"
+      GUDU_RECIPE_ENABLED: "${GUDU_RECIPE_ENABLED:-false}"
+      GUDU_RECIPE_READ: "${GUDU_RECIPE_READ:-false}"
+      GUDU_RECIPE_MONTH_YUAN: "${GUDU_RECIPE_MONTH_YUAN:-0}"
+      GUDU_RECIPE_NANO_PER_TOKEN: "${GUDU_RECIPE_NANO_PER_TOKEN:-0}"
+      GUDU_RECIPE_MAX_CHUNKS: "${GUDU_RECIPE_MAX_CHUNKS:-0}"
+      GUDU_RECIPE_RELEASE_BATCH: "${GUDU_RECIPE_RELEASE_BATCH:-}"
+      GUDU_RECIPE_CAPACITY_DB_IDENTITY: "${GUDU_RECIPE_CAPACITY_DB_IDENTITY:-}"
+      GUDU_RECIPE_CAPACITY_FREE_BYTES: "${GUDU_RECIPE_CAPACITY_FREE_BYTES:-0}"
+      GUDU_RECIPE_CAPACITY_EXPIRES_MS: "${GUDU_RECIPE_CAPACITY_EXPIRES_MS:-0}"
+      GUDU_RECIPE_BUSINESS_DB_IDENTITY: "${GUDU_RECIPE_BUSINESS_DB_IDENTITY:-}"
+      GUDU_RECIPE_BUSINESS_FREE_BYTES: "${GUDU_RECIPE_BUSINESS_FREE_BYTES:-0}"
+      GUDU_RECIPE_MINIMUM_SCORE: "${GUDU_RECIPE_MINIMUM_SCORE:-1.0}"
       # 微信小程序（.env 注入）
       WX_APPID: ${WX_APPID:-}
       WX_APPSECRET: ${WX_APPSECRET:-}
@@ -143,7 +145,6 @@ volumes:
   mysql-data:
   uploads:
   pgvector-data:
-  ollama-data:
 
 networks:
   gudu-staging_net:

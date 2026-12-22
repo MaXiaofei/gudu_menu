@@ -33,6 +33,7 @@ describe('utils/featureSwitch', () => {
       familyInvite: true,
     })
     featureState.known = true
+    featureState.aiMaster = true
     __testUni.resetStorage()
     vi.mocked(__testUni.mocks.showToast).mockClear()
     vi.mocked(__testUni.mocks.request).mockReset()
@@ -125,7 +126,7 @@ describe('utils/featureSwitch', () => {
     await expect(request({ url: '/mealplan/drafts', method: 'POST' })).rejects.toThrow('一周餐程暂停服务')
     expect(featureStatus).toMatchObject({ vision: false, mealPlan: false, agentChat: true })
     expect(__testUni.mocks.showToast).not.toHaveBeenCalled()
-    expect(noteSuspendedCode(5036)).toBe(false)
+    expect(noteSuspendedCode(5036)).toBe(true)
   })
 
   it('页面入口七项独立于 AI：读取、未知隐藏、旧缓存缺字段按开', async () => {
@@ -163,7 +164,7 @@ describe('utils/featureSwitch', () => {
     expect(entryOn('share')).toBe(false)
     expect(entryOn('together')).toBe(false)
     expect(entryOn('familyInvite')).toBe(false)
-    expect(featureStatus.agentChat).toBe(true) // AI 不受影响
+    expect(featureStatus.agentChat).toBe(false) // 缺少 AI 状态时关闭
     expect(anyAiEnabled()).toBe(true)
 
     // 恢复后重新读取即解除
@@ -208,6 +209,6 @@ describe('utils/featureSwitch', () => {
     expect(featureStatus).toMatchObject({ vision: false, mealPlan: false })
     reply(0, 'ok', { agentChat: true, cookAsk: true })
     await loadFeatureSwitches()
-    expect(featureStatus).toMatchObject({ vision: true, mealPlan: true })
+    expect(featureStatus).toMatchObject({ vision: false, mealPlan: false })
   })
 })

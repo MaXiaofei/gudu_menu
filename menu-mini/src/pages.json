@@ -219,6 +219,9 @@
     }
   ],
   "tabBar": {
+    // #ifdef MP-WEIXIN
+    "custom": true,
+    // #endif
     "color": "#9C8C7A",
     "selectedColor": "#D17A3C",
     "backgroundColor": "#FFFFFF",

@@ -21,6 +21,7 @@ async function mount(comp: Component, props: Record<string, unknown>) {
 }
 beforeEach(() => {
   featureState.known = true
+  featureState.aiMaster = true
   featureStatus.agentChat = true
   featureStatus.cookAsk = true
   featureStatus.vision = true
@@ -42,13 +43,13 @@ describe('ui-feature-paused', () => {
     featureStatus.vision = false
     const el = await mount(UiFeaturePaused, { feature: 'vision' })
     expect(el.querySelector('[data-testid="vision-paused"]')).not.toBeNull()
-    expect(el.textContent).toContain('拍照识别暂停服务，其他功能不受影响')
+    expect(el.textContent).toContain('此服务暂不可用')
     expect(SUSPENDED_MESSAGE.mealPlan).toBe('一周餐程暂停服务，其他功能不受影响')
   })
 
   it('一周餐程关闭：显示一周餐程暂停提示', async () => {
     featureStatus.mealPlan = false
     const el = await mount(UiFeaturePaused, { feature: 'mealPlan' })
-    expect(el.textContent).toContain('一周餐程暂停服务，其他功能不受影响')
+    expect(el.textContent).toContain('此服务暂不可用')
   })
 })

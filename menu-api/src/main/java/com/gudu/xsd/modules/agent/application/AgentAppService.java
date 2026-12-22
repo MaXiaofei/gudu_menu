@@ -63,6 +63,13 @@ import java.util.UUID;
 public class AgentAppService {
 
     /** 一周餐程开关（关停时不再下发「一周怎么吃」类快捷提问）；setter 注入以保持既有构造器与单测。 */
+    private AgentSwitchPolicy agentSwitch;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setAgentSwitch(AgentSwitchPolicy agentSwitch) {
+        this.agentSwitch = agentSwitch;
+    }
+
     private com.gudu.xsd.modules.mealplan.application.MealPlanSwitchPolicy mealPlanSwitch;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -221,6 +228,9 @@ public class AgentAppService {
         try {
             r = orchestrator.run(new TurnRequest(sessionId, assistantId, traceId, memberId, text, cmd.context(), history,
                     forceRule), env, sink);
+            if (agentSwitch != null && agentSwitch.checkSend(cmd.context(),
+                    platform == null ? com.gudu.xsd.modules.featureswitch.domain.model.Platform.APP : platform).isPresent())
+                throw new BizException(5032, "咕嘟助手暂停服务");
         } catch (RuntimeException e) {
             log.error("咕嘟对话失败 trace={}", traceId, e);
             sink.send("error", Map.of("code", e instanceof BizException b ? b.getCode() : 500,

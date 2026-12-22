@@ -6,6 +6,13 @@
     </view>
     <ui-state v-if="cover === 'loading'" mode="loading" />
     <ui-state
+      v-else-if="isAi"
+      mode="empty"
+      text="此服务暂不可用"
+      action-text="返回"
+      @action="goBack"
+    />
+    <ui-state
       v-else
       mode="empty"
       :text="SUSPENDED_MESSAGE[feature]"
@@ -28,6 +35,7 @@ const props = withDefaults(
 )
 /** 未知 -> 加载态；已知关 -> 暂停提示；已知开 -> 不渲染。failClosed 时拉取失败也按暂停处理。 */
 const cover = computed(() => featureCover(props.feature, props.failClosed))
+const isAi = computed(() => ['agentChat', 'cookAsk', 'vision', 'mealPlan', 'estimate', 'postText'].includes(props.feature))
 const inset = statusBarHeight() + 6
 
 /** 重新读取开关：已恢复则提示消失，仍在暂停保持提示。 */

@@ -4,9 +4,6 @@ server:
     context-path: /gudu
 
 spring:
-  autoconfigure:
-    # 排除 PgVector 自动配置（其误用主 MySQL 数据源；vectorStore 由 PgVectorConfig 显式定义）
-    exclude: org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreAutoConfiguration
   profiles:
     active: dev
   jackson:
@@ -17,27 +14,14 @@ spring:
       max-file-size: 10MB
       max-request-size: 50MB
   ai:
-    ollama:
-      # 本地 embedding（bge-m3）。备选云 API：base-url 换硅基流动 + spring.ai.openai.*（OpenAI 兼容）
-      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
-      embedding:
-        model: bge-m3
-      # 只用 embedding，禁用 chat 自动配置（chat 走项目自有 AiClientRouter）
-      chat:
-        enabled: false
     vectorstore:
       pgvector:
         # 容器内 service name gudu-pgvector；本地开发连 127.0.0.1:15432
         host: ${PGVECTOR_HOST:127.0.0.1}
         port: ${PGVECTOR_PORT:5432}
-        database: gudu
+        database: ${PGVECTOR_DATABASE:gudu}
         username: gudu
         password: ${PGVECTOR_PASSWORD:gudu_vec_2026}
-        # 启动自动建 vector_store 表 + 索引
-        initialize-schema: true
-        dimensions: 1024          # bge-m3 输出维度
-        distance-type: COSINE_DISTANCE
-        index-type: HNSW
 
 mybatis-plus:
   configuration:
@@ -65,6 +49,21 @@ springdoc:
     path: /swagger-ui.html
 
 gudu:
+  recipe:
+    enabled: ${GUDU_RECIPE_ENABLED:false}
+    read: ${GUDU_RECIPE_READ:false}
+    isolated: ${GUDU_RECIPE_ISOLATED:false}
+    api-key: ${DASHSCOPE_API_KEY:}
+    month-yuan: ${GUDU_RECIPE_MONTH_YUAN:0}
+    nano-per-token: ${GUDU_RECIPE_NANO_PER_TOKEN:0}
+    max-chunks: ${GUDU_RECIPE_MAX_CHUNKS:0}
+    release-batch: ${GUDU_RECIPE_RELEASE_BATCH:}
+    capacity-db-identity: ${GUDU_RECIPE_CAPACITY_DB_IDENTITY:}
+    capacity-free-bytes: ${GUDU_RECIPE_CAPACITY_FREE_BYTES:0}
+    capacity-expires-ms: ${GUDU_RECIPE_CAPACITY_EXPIRES_MS:0}
+    business-db-identity: ${GUDU_RECIPE_BUSINESS_DB_IDENTITY:}
+    business-free-bytes: ${GUDU_RECIPE_BUSINESS_FREE_BYTES:0}
+    minimum-score: ${GUDU_RECIPE_MINIMUM_SCORE:1.0}
   upload-dir: uploads
   # 未知异常是否回显异常类型/根因（仅本地/测试排查用；生产必须 false）
   expose-error-detail: ${GUDU_EXPOSE_ERROR_DETAIL:false}

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { __testUni } from '../setup'
 import { legalMarkdown, consentHint } from '@/utils/legal'
-import { anyAiEnabled, featureStatus, loadFeatureSwitches } from '@/utils/featureSwitch'
+import { anyAiEnabled, featureState, featureStatus, loadFeatureSwitches } from '@/utils/featureSwitch'
 import { consentDialog } from '@/utils/sensitiveConsent'
 import { reportedDocVersion, LEGAL_VERSION } from '@/utils/consent'
 import { TERMS_NOAI_MD } from '@/static/legal/terms-noai'
@@ -16,6 +16,8 @@ const setAll = (v: boolean) => {
 
 describe('协议无 AI 版', () => {
   beforeEach(() => {
+    featureState.known = featureState.verified = featureState.aiMaster = true
+    featureStatus.estimate = featureStatus.postText = false
     setAll(true)
     __testUni.resetStorage()
     vi.mocked(__testUni.mocks.request).mockReset()
@@ -75,7 +77,7 @@ describe('协议无 AI 版', () => {
   it('游客（无 token）拉取到全关后切无 AI 版；拉取失败保持完整版', async () => {
     vi.mocked(__testUni.mocks.request).mockResolvedValueOnce({
       statusCode: 200,
-      data: { code: 0, msg: 'ok', data: { agentChat: false, cookAsk: false, vision: false, mealPlan: false } },
+      data: { code: 0, msg: 'ok', data: { aiMaster: false, agentChat: false, cookAsk: false, vision: false, mealPlan: false } },
     } as any)
     await loadFeatureSwitches()
     expect(__testUni.mocks.request).toHaveBeenCalledTimes(1)

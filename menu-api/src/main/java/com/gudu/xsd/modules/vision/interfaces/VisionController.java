@@ -54,7 +54,7 @@ public class VisionController {
         if (req.getImageUrl() == null && req.getFileId() != null) {
             throw new BizException("暂不支持 fileId，请传上传接口返回的 imageUrl");
         }
-        VisionJobView v = appService.create(StpUtil.getLoginIdAsLong(), req.getMode(), req.getImageUrl());
+        VisionJobView v = appService.create(StpUtil.getLoginIdAsLong(), req.getMode(), req.getImageUrl(), Platform.fromClientHeader(client));
         return R.ok(Map.of("jobId", v.jobId(), "status", v.status()));
     }
 

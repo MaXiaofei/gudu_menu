@@ -1,9 +1,6 @@
 package com.gudu.xsd.config;
 
 import com.zaxxer.hikari.HikariDataSource;
-import org.springframework.ai.embedding.EmbeddingModel;
-import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.ai.vectorstore.pgvector.PgVectorStore;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -13,18 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
 
-/**
- * PgVector 向量库接线修复（staging 启动失败根因，2026-08-16）。
- *
- * <p>问题：Spring AI 的 PgVectorStore 自动配置消费的是<b>主数据源（MySQL）</b>，
- * application.yml 里的 spring.ai.vectorstore.pgvector.host/port/... 并不被自动配置读取——
- * 启动时 CREATE EXTENSION 被发给 MySQL → bad SQL grammar → vectorStore→dishService→aiService
- * 整条 bean 链断裂，应用无法启动。
- *
- * <p>修复：显式定义指向 PostgreSQL 的独立数据源 + JdbcTemplate，并自建 vectorStore bean
- * （自动配置 @ConditionalOnMissingBean 自动退让）。参数沿用 application.yml 既有键
- * （PGVECTOR_HOST/PORT/PASSWORD 环境变量），维度/距离/索引与原配置一致（bge-m3 / 1024 / COSINE / HNSW）。
- */
+/** 保留独立 PostgreSQL 数据源；向量表按发布脚本显式迁移。 */
 @Configuration
 public class PgVectorConfig {
 
@@ -54,6 +40,9 @@ public class PgVectorConfig {
         ds.setJdbcUrl("jdbc:postgresql://%s:%d/%s".formatted(host, port, database));
         ds.setUsername(username);
         ds.setPassword(password);
+        ds.setMinimumIdle(0);
+        ds.setConnectionTimeout(2500);
+        ds.setInitializationFailTimeout(-1);
         ds.setMaximumPoolSize(4);
         ds.setPoolName("pgvector-pool");
         return ds;
@@ -62,22 +51,5 @@ public class PgVectorConfig {
     @Bean
     public JdbcTemplate pgVectorJdbcTemplate(@Qualifier("pgVectorDataSource") DataSource dataSource) {
         return new JdbcTemplate(dataSource);
-    }
-
-    /**
-     * 覆盖自动配置的 vectorStore（其误用主 MySQL 数据源）。
-     * initializeSchema 默认 true（gudu.vectorstore.initialize-schema 可关；离线 E2E 无向量库时关掉，避免启动即连库失败）：启动自动建 vector_store 表（需 pgvector 扩展已建，
-     * 由部署脚本幂等执行 CREATE EXTENSION IF NOT EXISTS vector）。
-     */
-    @Bean
-    public VectorStore vectorStore(@Qualifier("pgVectorJdbcTemplate") JdbcTemplate jdbcTemplate,
-                                   EmbeddingModel embeddingModel,
-                                   @Value("${gudu.vectorstore.initialize-schema:true}") boolean initializeSchema) {
-        return PgVectorStore.builder(jdbcTemplate, embeddingModel)
-                .dimensions(1024) // bge-m3 输出维度
-                .distanceType(PgVectorStore.PgDistanceType.COSINE_DISTANCE)
-                .indexType(PgVectorStore.PgIndexType.HNSW)
-                .initializeSchema(initializeSchema)
-                .build();
     }
 }

@@ -43,6 +43,7 @@ public class FamilyAppService {
     static final String NOT_FOUND = "家庭不存在";
 
     private final FamilyRepository families;
+    private final FamilyRecipeConsentApi recipeConsent;
     private final ProfileRepository profiles;
     private final AccountQueryApi accountQuery;
     private final AccountAppService accounts;
@@ -240,11 +241,16 @@ public class FamilyAppService {
     // ------------------------------------------------------------------ 内部
 
     private void mutate(Long familyId, Long accountId, java.util.function.Consumer<Family> action) {
+        recipeConsent.lock(familyId);
         Family f = loadAsMember(familyId, accountId);
+        Long previousOwner = f.ownerAccountId();
         guard(() -> {
             action.accept(f);
             return null;
         });
+        if (!f.isActive() || !java.util.Objects.equals(previousOwner, f.ownerAccountId())) {
+            recipeConsent.invalidate(familyId, accountId, "FAMILY_CHANGED");
+        }
         families.save(f);
         events.publishFrom(f);
     }

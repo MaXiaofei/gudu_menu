@@ -40,6 +40,7 @@ import java.util.Set;
 public class FamilyAccountListener {
 
     private final FamilyAppService familyApp;
+    private final FamilyRecipeConsentApi recipeConsent;
     private final FamilyRepository families;
     private final ProfileRepository profiles;
     private final ProfileReferences profileRefs;
@@ -68,6 +69,9 @@ public class FamilyAccountListener {
     public void onDeactivated(AccountDeactivated e) {
         LocalDateTime now = LocalDateTime.now(clock);
         for (Family f : families.findActiveByAccount(e.accountId())) {
+            recipeConsent.lock(f.id());
+            if (java.util.Objects.equals(f.ownerAccountId(), e.accountId()))
+                recipeConsent.invalidate(f.id(), e.accountId(), "ACCOUNT_CHANGED");
             f.releaseDeactivatedAccount(e.accountId(), now);
             families.save(f);
             events.publishFrom(f);
@@ -100,6 +104,9 @@ public class FamilyAccountListener {
         // 合并前 W 独占的家庭（P 不是成员、W 是唯一成员）：合并后可能成为「只剩 P、无数据」的空家庭
         List<Family> wOnly = new ArrayList<>();
         for (Family f : families.findActiveByAccount(w)) {
+            recipeConsent.lock(f.id());
+            if (java.util.Objects.equals(f.ownerAccountId(), w))
+                recipeConsent.invalidate(f.id(), w, "ACCOUNT_CHANGED");
             if (!f.isMember(p) && f.memberships().size() == 1) wOnly.add(f);
             if (f.reassignAccount(w, p)) {
                 families.save(f);

@@ -1,5 +1,6 @@
 package com.gudu.xsd.modules.mealplan.application;
 
+import com.gudu.xsd.modules.featureswitch.application.MiniAiExecution;
 import com.gudu.xsd.common.BizException;
 import com.gudu.xsd.modules.dict.DictService;
 import com.gudu.xsd.modules.mealplan.application.dto.CreateDraftCommand;
@@ -148,8 +149,8 @@ public class MealPlanAppService {
      */
     @Transactional(rollbackFor = Exception.class)
     public MealPlanDraftView create(Long memberId, CreateDraftCommand cmd, Platform platform) {
-        if (switchPolicy != null) switchPolicy.requireEnabled(platform == null ? Platform.APP : platform);
-        return create(memberId, cmd);
+        Platform source = platform == null ? Platform.APP : platform;
+        return MiniAiExecution.with(source, () -> create(memberId, cmd));
     }
 
     /** 每账号每日次数闸门（单测可不注入）。HTTP 与咕嘟 plan_week 工具都经 {@link #create}，计数放这里两条路径都覆盖。 */
@@ -160,6 +161,7 @@ public class MealPlanAppService {
 
     @Transactional(rollbackFor = Exception.class)
     public MealPlanDraftView create(Long memberId, CreateDraftCommand cmd) {
+        if (switchPolicy != null) switchPolicy.requireEnabled(MiniAiExecution.platform());
         // 按登录账号计（member 是成员档案，可无限新建）；咕嘟子线程没有登录态，取租户上下文里的账号
         if (quotaGate != null) quotaGate.require(AiQuotaCategory.MEALPLAN, AiQuotaGate.currentAccountId(memberId));
         CreateDraftCommand c = cmd == null ? new CreateDraftCommand(null, null, null, null, null, null, null) : cmd;
@@ -181,8 +183,11 @@ public class MealPlanAppService {
         if (effective.budgetFen() != null) labels.add("预算 ¥" + effective.budgetFen() / 100);
         MealPlanDraft draft = MealPlanDraft.generate(memberId, effective, labels, outcome.slots(), outcome.check(),
                 LocalDateTime.now(clock));
+        if (switchPolicy != null) switchPolicy.requireEnabled(MiniAiExecution.platform());
         repository.save(draft);
-        return view(draft, snap);
+        MealPlanDraftView result = view(draft, snap);
+        if (switchPolicy != null) switchPolicy.requireEnabled(MiniAiExecution.platform());
+        return result;
     }
 
     public MealPlanDraftView get(Long memberId, Long draftId) {

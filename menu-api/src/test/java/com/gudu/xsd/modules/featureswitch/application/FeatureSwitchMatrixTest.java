@@ -77,7 +77,7 @@ class FeatureSwitchMatrixTest {
     /** AI 六位 + 页面入口七项（与 AI 独立，默认两端都开）。 */
     private static PublicStatus expected(int mask) {
         return new PublicStatus(bit(mask, 0), bit(mask, 1), bit(mask, 2), bit(mask, 3), bit(mask, 4), bit(mask, 5),
-                true, true, true, true, true, true, true);
+                true, true, true, true, true, true, true, true);
     }
 
     @Test
@@ -85,7 +85,7 @@ class FeatureSwitchMatrixTest {
         assertThat(svc.publicStatus(Platform.MP)).isEqualTo(expected(FULL));
         assertThat(svc.publicStatus(Platform.APP)).isEqualTo(expected(NONE));
         // 管理后台视图的默认状态与拦截判定一致：AI 小程序开 / App 关，页面入口两端开
-        assertThat(svc.viewAll()).hasSize(26);
+        assertThat(svc.viewAll()).hasSize(27);
         assertThat(svc.publicStatus(Platform.APP).recipeWrite()).isTrue();
         assertThat(svc.publicStatus(Platform.APP).dishDrafts()).isTrue();
         assertThat(svc.publicStatus(Platform.APP).shoppingShare()).isTrue();
@@ -140,10 +140,12 @@ class FeatureSwitchMatrixTest {
     @Test
     void 一键全关只动该端_一键全开恢复该端() {
         svc.setAll(1L, "mp", false, "整体关停");
-        assertThat(svc.publicStatus(Platform.MP)).isEqualTo(expected(NONE));
+        assertThat(svc.publicStatus(Platform.MP).aiMaster()).isFalse();
+        assertThat(svc.publicStatus(Platform.MP).agentChat()).isFalse();
         assertThat(svc.publicStatus(Platform.APP)).isEqualTo(expected(NONE));
         svc.setAll(1L, "app", true, null); // 上线 App 时的一键全开：只动 App
-        assertThat(svc.publicStatus(Platform.MP)).isEqualTo(expected(NONE));
+        assertThat(svc.publicStatus(Platform.MP).aiMaster()).isFalse();
+        assertThat(svc.publicStatus(Platform.MP).agentChat()).isFalse();
         assertThat(svc.publicStatus(Platform.APP)).isEqualTo(expected(FULL));
         svc.setAll(1L, "app", false, "App 关停");
         svc.setAll(1L, "mp", true, null);
@@ -156,7 +158,7 @@ class FeatureSwitchMatrixTest {
         svc.setAll(1L, "mp", false, "整体关停");
         List<String> keys = new ArrayList<>();
         repo.logs.forEach(l -> keys.add(l.key()));
-        assertThat(keys).hasSize(CATS).allMatch(k -> k.endsWith(".mp"));
+        assertThat(keys).containsExactly(FeatureSwitchAppService.MINI_AI_MASTER);
     }
 
     @Test
@@ -198,7 +200,7 @@ class FeatureSwitchMatrixTest {
         assertThat(PublicStatus.class.getRecordComponents()).extracting("name")
                 .containsExactly("agentChat", "cookAsk", "vision", "mealPlan", "estimate", "postText",
                         "recipeWrite", "dishDrafts", "shoppingShare", "review", "share", "together",
-                        "familyInvite");
+                        "familyInvite", "aiMaster");
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.gudu.xsd.modules.agent.interfaces;
 
+// 旧助手兼容接口，待替代链路验收后再评估清理。
+
 import cn.dev33.satoken.stp.StpUtil;
 import com.gudu.xsd.common.R;
 import com.gudu.xsd.modules.agent.application.AgentAppService;
@@ -126,7 +128,13 @@ public class AgentController {
                             "errorId", ""));
                     return;
                 }
-                svc.send(member, account, id, cmd, platform, sink);
+                AgentEventSink guardedSink = (event, data) -> {
+                    if (switchPolicy.checkSend(cmd.context(), platform).isPresent())
+                        throw new com.gudu.xsd.common.BizException(5032, "咕嘟助手暂停服务");
+                    sink.send(event, data);
+                };
+                com.gudu.xsd.modules.featureswitch.application.MiniAiExecution.run(platform,
+                        () -> svc.send(member, account, id, cmd, platform, guardedSink));
             } catch (RuntimeException e) {
                 sink.send("error", Map.of("code", 1, "message", e.getMessage() == null ? "出错了" : e.getMessage(),
                         "errorId", ""));

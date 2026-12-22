@@ -81,8 +81,17 @@ public class DishController {
         return R.ok(hits);
     }
 
-    /** 存量菜谱向量重建（部署后建库 / 数据修复用，分批 embedding；返回成功数+首个错误）。 */
-    @PostMapping("/vector/rebuild")
+    /** 按页对账，默认只在明确指定 repair 时重新登记已知来源。 */
+    @PostMapping(value="/vector/rebuild",params="operation")
+    @RequireAdmin
+    public R<com.gudu.xsd.modules.dish.knowledge.RecipeWorker.AuditPage> reconcile(
+            @RequestParam String operation,@RequestParam(defaultValue="0") long after) {
+        if(!List.of("audit","repair").contains(operation) || after<0)throw new BizException("对账操作或游标无效");
+        return R.ok(vectorSvc.reconcile(after,"repair".equals(operation)));
+    }
+
+    /** 兼容原客户端，提交分批重建或读取当前进度。 */
+    @PostMapping(value="/vector/rebuild",params="!operation")
     @RequireAdmin
     public R<DishVectorService.RebuildResult> rebuildVectors() {
         return R.ok(vectorSvc.rebuildAll());

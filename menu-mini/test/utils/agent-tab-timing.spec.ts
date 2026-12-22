@@ -21,7 +21,7 @@ vi.mock('@/api/auth', () => ({ silentLogin: vi.fn() }))
 import { silentLogin } from '@/api/auth'
 
 const reply = (data: any, code = 0) =>
-  vi.mocked(__testUni.mocks.request).mockResolvedValueOnce({ statusCode: 200, data: { code, msg: 'ok', data } } as any)
+  vi.mocked(__testUni.mocks.request).mockResolvedValueOnce({ statusCode: 200, data: { code, msg: 'ok', data: { aiMaster: true, ...data } } } as any)
 
 const lastAgentItem = () =>
   vi.mocked((globalThis as any).uni.setTabBarItem).mock.calls.map((c: any[]) => c[0]).filter((o: any) => o.index === 2).at(-1)
@@ -90,11 +90,11 @@ describe('本地缓存上次的开关状态，启动先用它，再以服务端�
     expect(syncAgentTab()).toBe('recommend')
   })
 
-  it('冷启动：缓存为开 → 先「咕嘟」；服务端已改为关 → 拉取后翻成「推荐」', async () => {
+  it('冷启动：旧开缓存不显示咕嘟，服务端确认后恢复', async () => {
     __testUni.setStorage('token', 't')
     __testUni.setStorage(FEATURE_CACHE_KEY, { agentChat: true, cookAsk: true, vision: true, mealPlan: true })
     restoreFeatureSwitches()
-    expect(syncAgentTab()).toBe('agent')
+    expect(syncAgentTab()).toBe('recommend')
     reply({ agentChat: false, cookAsk: true, vision: true, mealPlan: true })
     await loadFeatureSwitches()
     expect(syncAgentTab()).toBe('recommend')

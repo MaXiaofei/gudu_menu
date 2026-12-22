@@ -15,6 +15,8 @@ import {
   featureConfirmCopy,
   lastOperationText,
   platformBatchCopy,
+  miniAiMaster,
+  platformUpdate,
   recentChangeRows,
   switchName,
   validateSwitchReason,
@@ -22,8 +24,8 @@ import {
 
 /**
  * 功能开关：6 类生成式 AI（咕嘟助手、问咕嘟、拍照识别、一周餐程、营养估算、AI 帮写）按「小程序 / App」分别紧急关停。
- * 另有与 AI 独立的 3 个页面入口（写菜谱、草稿箱、采购清单分享），同样按端关停。
- * AI 小程序默认开启、App 默认关闭；页面入口两端默认开启。关停必须填原因，切换留痕。每端可一键关闭 / 恢复全部 AI。
+ * 页面入口独立。小程序总控只决定是否放行，不覆盖各项已保存的设置。
+ * 关停必须填原因，切换留痕。
  */
 const states = ref<FeatureSwitchState[]>([])
 const loadError = ref('')
@@ -31,6 +33,8 @@ const loading = ref(false)
 const savingKey = ref('')
 const batchSaving = ref('')
 
+const master = computed(() => miniAiMaster(states.value))
+const busy = computed(() => Boolean(loading.value || savingKey.value || batchSaving.value))
 const rows = computed(() => buildMatrix(states.value))
 const entryRows = computed(() => buildMatrix(states.value, ENTRY_CATEGORY_ORDER))
 const recent = computed(() => recentChangeRows(states.value, 20))
@@ -42,6 +46,7 @@ async function load() {
   try {
     states.value = await listFeatureSwitches()
   } catch (e) {
+    states.value = []
     loadError.value = (e as Error)?.message || '开关状态加载失败'
   } finally {
     loading.value = false
@@ -73,6 +78,7 @@ async function askReason(copy: { title: string; message: string; confirm: string
 }
 
 async function toggle(s: FeatureSwitchState) {
+  if (busy.value) return
   const next = !s.enabled
   const name = switchName(s.platform, s.label)
   const reason = await askReason(featureConfirmCopy(name, next, s.label), next)
@@ -89,14 +95,23 @@ async function toggle(s: FeatureSwitchState) {
 
 /** 某端一键关闭 / 恢复全部 AI。 */
 async function batch(platform: FeaturePlatform, next: boolean) {
-  const reason = await askReason(platformBatchCopy(platform, next), next)
-  if (reason === null) return
-  batchSaving.value = `${platform}:${next}`
+  if (busy.value || (platform === 'mp' && (!master.value || master.value.enabled === next))) return
+  batchSaving.value = platform + ':' + next
   try {
+    const reason = await askReason(platformBatchCopy(platform, next), next)
+    if (reason === null) return
     const updated = await setPlatformSwitches({ platform, enabled: next, reason: reason || undefined })
-    const byKey = new Map(updated.map((x) => [x.key, x]))
-    states.value = states.value.map((x) => byKey.get(x.key) ?? x)
-    ElMessage.success(next ? `${PLATFORM_LABEL[platform]}全部 AI 已恢复` : `${PLATFORM_LABEL[platform]}全部 AI 已暂停，最迟 15 秒生效`)
+    states.value = platformUpdate(states.value, updated, platform, next)
+    if (platform === 'mp') {
+      ElMessage.success(next ? '已按原设置恢复小程序智能功能' : '小程序智能功能已关停')
+      // 其他运营人员可能在关停期间更新设置，以服务端状态为准。
+      await load()
+    } else {
+      ElMessage.success(next ? 'App 全部 AI 已恢复' : 'App 全部 AI 已暂停')
+    }
+  } catch (e) {
+    ElMessage.error((e as Error)?.message || '操作结果未知，请核对开关状态')
+    await load()
   } finally {
     batchSaving.value = ''
   }
@@ -111,7 +126,7 @@ onMounted(load)
   <div class="page" v-loading="loading">
     <div class="head">
       <h2 class="title">功能开关</h2>
-      <p class="desc">一键关停 · 小程序 · App · AI 小程序默认开启，App 默认关闭；页面入口两端默认开启</p>
+      <p class="desc">智能功能小程序默认开启，App 默认关闭。普通页面入口独立控制。</p>
     </div>
 
     <div v-if="loadError" class="yh-card err">
@@ -120,22 +135,42 @@ onMounted(load)
     </div>
 
     <div class="yh-card batch" data-testid="feature-switch-batch">
-      <span class="batch-title">一键操作</span>
-      <template v-for="p in platforms" :key="p">
+      <div v-for="p in platforms" :key="p" class="batch-line">
+        <div class="info">
+          <div class="status">
+            <span class="batch-title">{{ PLATFORM_LABEL[p] }}智能功能</span>
+            <el-tag v-if="p === 'mp'" :type="!master ? 'info' : master.enabled ? 'success' : 'danger'" size="small">
+              {{ !master ? '状态未知' : master.enabled ? '总控开启' : '已紧急关停' }}
+            </el-tag>
+          </div>
+          <template v-if="p === 'mp'">
+            <div v-if="master" class="meta">
+              {{ master.enabled ? '关停将隐藏咕嘟导航和智能入口，并停止新的模型调用。' : '六项功能均已暂停。恢复时按下方保留的设置生效。' }}
+            </div>
+            <div v-if="master?.updatedAt" class="meta">{{ lastOperationText(master, p) }}<template v-if="master.reason"> · {{ master.reason }}</template></div>
+            <div v-if="!master && !loading" class="meta">未取得总控状态，请核对服务端版本并刷新。</div>
+          </template>
+          <div v-else class="meta">批量操作会更改下方六项设置。</div>
+        </div>
         <el-button
+          v-if="p === 'app' || master?.enabled"
           type="danger"
           plain
-          :loading="batchSaving === `${p}:false`"
+          :disabled="busy || !states.length"
+          :loading="batchSaving === p + ':false'"
           :data-testid="`batch-off-${p}`"
           @click="batch(p, false)"
-        >{{ PLATFORM_LABEL[p] }}一键关闭全部 AI</el-button>
+        >{{ p === 'mp' ? '紧急关停' : '全部关闭' }}</el-button>
         <el-button
-          link
-          :loading="batchSaving === `${p}:true`"
+          v-if="p === 'app' || master?.enabled === false"
+          :type="p === 'mp' ? 'primary' : 'default'"
+          :disabled="busy || !states.length"
+          :loading="batchSaving === p + ':true'"
           :data-testid="`batch-on-${p}`"
           @click="batch(p, true)"
-        >恢复{{ PLATFORM_LABEL[p] }}全部</el-button>
-      </template>
+        >{{ p === 'mp' ? '按原设置恢复' : '全部恢复' }}</el-button>
+        <el-button v-if="p === 'mp' && !master" :disabled="busy" @click="load">刷新</el-button>
+      </div>
     </div>
 
     <div class="yh-card table-card">
@@ -144,9 +179,10 @@ onMounted(load)
         <el-table-column v-for="p in platforms" :key="p" :label="PLATFORM_LABEL[p]" min-width="240">
           <template #default="{ row }">
             <div v-if="row[p]" class="cell" :class="{ off: !row[p].enabled }" :data-testid="`feature-switch-${row[p].key}`">
-              <span class="dot" :class="row[p].enabled ? 'on' : 'off'" />
+              <span class="dot" :class="row[p].enabled && (p !== 'mp' || master?.enabled) ? 'on' : 'off'" />
               <div class="info">
-                <div class="status">{{ row[p].enabled ? '运行中' : '已暂停' }}</div>
+                <div v-if="p === 'mp' && !master?.enabled" class="status">{{ row[p].enabled ? '设置为开启' : '设置为关闭' }}</div>
+                <div v-else class="status">{{ row[p].enabled ? '运行中' : '已暂停' }}</div>
                 <div class="meta">
                   {{ lastOperationText(row[p], p, row.category) }}<template v-if="row[p].reason"> · {{ row[p].reason }}</template>
                 </div>
@@ -154,6 +190,7 @@ onMounted(load)
               <el-button
                 size="small"
                 :type="row[p].enabled ? 'danger' : 'primary'"
+                :disabled="busy || (p === 'mp' && !master?.enabled)"
                 :loading="savingKey === row[p].key"
                 @click="toggle(row[p])"
               >{{ row[p].enabled ? '关停' : '恢复' }}</el-button>
@@ -229,12 +266,20 @@ onMounted(load)
   color: var(--yh-error-text);
 }
 .batch {
+  padding: 0 16px;
+}
+.batch-line + .batch-line {
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+.batch-line {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 12px 16px;
+  padding: 16px 0;
 }
+.batch-line .info { flex: 1 1 280px; }
+.batch-line .meta { margin-top: 4px; }
 .batch-title {
   font-weight: 700;
   color: var(--yh-title);

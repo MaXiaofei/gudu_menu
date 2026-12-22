@@ -2,11 +2,12 @@ import { request } from './request'
 import type { SwitchChange } from './communityAdmin'
 
 /**
- * 紧急关停开关（小程序 / App）：AI 六类 + 与 AI 独立的页面入口三项。
+ * 紧急关停开关（小程序 / App）：小程序总控、六类智能功能和独立页面入口。
  * 只用于出现内容风险 / 审核要求时一键关闭；AI 小程序默认开启、App 默认关闭，页面入口两端默认开启。
  * 后端 GET/PUT /admin/feature-switches（运营 / 超管）；开关键带端后缀，如 agent.chat.enabled.mp。
  */
 export type FeatureCategory =
+  | 'aiMaster'
   | 'agentChat'
   | 'cookAsk'
   | 'vision'
@@ -22,6 +23,7 @@ export type FeatureCategory =
   | 'familyInvite'
 export type FeaturePlatform = 'mp' | 'app'
 export type FeatureKey =
+  | 'ai.master.enabled.mp'
   | 'agent.chat.enabled.mp'
   | 'agent.chat.enabled.app'
   | 'agent.cook_ask.enabled.mp'
@@ -66,7 +68,7 @@ export function setFeatureSwitch(body: { key: FeatureKey; enabled: boolean; reas
   return request<FeatureSwitchState>({ url: '/admin/feature-switches', method: 'put', data: body })
 }
 
-/** 某端一键切换全部类别（关停必填原因，后端逐个记日志）。 */
+/** 小程序只切换总控，其他端按原逻辑批量设置。关停必填原因。 */
 export function setPlatformSwitches(body: { platform: FeaturePlatform; enabled: boolean; reason?: string }) {
   return request<FeatureSwitchState[]>({ url: '/admin/feature-switches/batch', method: 'put', data: body })
 }

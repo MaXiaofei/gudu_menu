@@ -1,0 +1,6 @@
+<view class="bar" style="background:{{background || '#fff'}}">
+  <view wx:for="{{items}}" wx:key="path" class="item" data-path="{{item.path}}" bindtap="select">
+    <image class="icon" src="{{item.icon}}" />
+    <text style="color:{{selected === item.path ? color : caption}}">{{item.text}}</text>
+  </view>
+</view>

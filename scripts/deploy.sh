@@ -234,39 +234,25 @@ if echo "$SERVICES" | grep -qw menu-api; then
   fi
 fi
 
-# 2.5 向量库扩展确保（幂等）：pgvector 容器存在但 vector 扩展缺失时
-#     Spring AI PgVectorStore 启动 CREATE EXTENSION 会失败导致整个应用起不来。
-if echo "$SERVICES" | grep -qw menu-api; then
-  echo "→ 确保 pgvector vector 扩展..."
-  docker compose $PROJECT_OPT -f "$COMPOSE_FILE" exec -T gudu-pgvector \
-    psql -U gudu -d gudu -c 'CREATE EXTENSION IF NOT EXISTS vector;' \
-    || echo "  （pgvector 容器未就绪，跳过——若启动失败请检查 gudu-pgvector 服务）"
-fi
-
-# 2.6 Ollama embedding 模型确保（幂等）：bge-m3 缺失时语义找菜/推荐 404。
-#     首次拉取 ~1.2GB（网络慢时几分钟），之后 ollama list 命中即跳过。
-if echo "$SERVICES" | grep -qw menu-api; then
-  echo "→ 确保 Ollama bge-m3 模型..."
-  if docker compose $PROJECT_OPT -f "$COMPOSE_FILE" exec -T gudu-ollama \
-      ollama list 2>/dev/null | grep -q "bge-m3"; then
-    echo "  bge-m3 已存在，跳过"
-  else
-    echo "  拉取 bge-m3（首次 ~1.2GB）..."
-    docker compose $PROJECT_OPT -f "$COMPOSE_FILE" exec -T gudu-ollama ollama pull bge-m3 \
-      || echo "  （拉取失败——语义检索将 404，请检查 gudu-ollama 服务/网络）"
-  fi
-fi
-
-# 2.6 基础服务确保在位（幂等）：pgvector/ollama 等新依赖服务可能从未在服务器创建过；
-#     按 compose 实际声明的服务动态 up（生产方案 B 已注释 ollama → 不 up，避免 no such service）
+# 2.5 启动基础服务后迁移独立向量库。旧表与旧数据卷保持不变。
 if echo "$SERVICES" | grep -qw menu-api; then
   echo "→ 确保基础服务在位（按 compose 声明动态）..."
   BASE_SERVICES=$(docker compose $PROJECT_OPT -f "$COMPOSE_FILE" config --services 2>/dev/null \
-    | grep -E 'gudu-(mysql|redis|pgvector|ollama)' | tr '\n' ' ')
+    | grep -E 'gudu-(mysql|redis|pgvector)' | tr '\n' ' ')
   echo "  基础服务: $BASE_SERVICES"
   if [ -n "$BASE_SERVICES" ]; then
     # shellcheck disable=SC2086
     docker compose $PROJECT_OPT -f "$COMPOSE_FILE" up -d --no-recreate $BASE_SERVICES
+  fi
+  if echo "$BASE_SERVICES" | grep -qw gudu-pgvector; then
+    for attempt in {1..15}; do
+      if docker compose $PROJECT_OPT -f "$COMPOSE_FILE" exec -T gudu-pgvector pg_isready -U gudu -d gudu >/dev/null; then
+        break
+      fi
+      sleep 1
+    done
+    docker compose $PROJECT_OPT -f "$COMPOSE_FILE" exec -T gudu-pgvector \
+      psql -X -v ON_ERROR_STOP=1 -1 -U gudu -d gudu -f - < menu-api/sql/pgvector/recipe.sql
   fi
 fi
 

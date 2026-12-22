@@ -3,7 +3,8 @@
   <!-- 咕嘟 · 语音（prototype AgentVoice）：按住说话 → 上传语音 → 咕嘟识别并给出「做完回写」确认卡。
        小程序用 RecorderManager；H5 无录音权限时降级为打字。 -->
   <view class="page">
-    <ui-agent-paused />
+    <ui-agent-paused v-if="!entryOn('agentChat')" />
+    <template v-if="entryOn('agentChat')">
     <view class="top" :style="{ paddingTop: inset + 'px' }">
       <text class="back" @click="goBack">‹</text>
       <text class="top-title">咕嘟 · 语音</text>
@@ -67,17 +68,18 @@
         <view id="vbottom" style="height: 24px" />
       </view>
     </scroll-view>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, nextTick } from 'vue'
-import { onLoad, onUnload } from '@dcloudio/uni-app'
+import { computed, ref, nextTick, watch } from 'vue'
+import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { uploadAudio } from '@/api/agent'
 import { listMembers } from '@/api/member'
 import { useAgentChat } from '@/composables/useAgentChat'
 import { navInset } from '@/utils/token'
-import { loadFeatureSwitches } from '@/utils/featureSwitch'
+import { entryOn, loadFeatureSwitches } from '@/utils/featureSwitch'
 import AssistantMessage from './parts/AssistantMessage.vue'
 
 const inset = navInset()
@@ -91,6 +93,10 @@ const anchor = ref('')
 let cancelled = false
 let startY = 0
 let recorder: any = null
+let alive = true
+let firstShow = true
+let recordingEpoch = 0
+let uploadTask: { abort(): void } | null = null
 
 // 小程序有录音；H5 降级打字
 let canRecord = false
@@ -108,45 +114,64 @@ function barH(i: number) {
   return 8 + ((i * 37) % 23)
 }
 
-onLoad(() => {
-  loadFeatureSwitches()
+onShow(() => { if (firstShow) firstShow = false; else void loadFeatureSwitches() })
+onLoad(async () => {
+  // 注册录音回调不启动录音。
   listMembers()
     .then((ms) => (family.value = ms.map((m) => ({ id: m.id, name: m.name, avatarUrl: (m as any).avatarUrl ?? null, tags: m.audienceTags }))))
     .catch(() => {})
-  chat.init().catch(() => {})
+
   if (canRecord) {
     recorder = uni.getRecorderManager()
     recorder.onStop(async (res: { tempFilePath: string; duration: number }) => {
       recording.value = false
-      if (cancelled || res.duration < 600) {
-        if (!cancelled) uni.showToast({ title: '说话时间太短', icon: 'none' })
+      if (!alive || !entryOn('agentChat') || cancelled || res.duration < 600) {
+        if (alive && entryOn('agentChat') && !cancelled) uni.showToast({ title: '说话时间太短', icon: 'none' })
         return
       }
+      const epoch = recordingEpoch
       uploading.value = true
       try {
-        const id = await uploadAudio(res.tempFilePath)
+        const id = await uploadAudio(res.tempFilePath, task => { uploadTask = task })
+        if (!alive || epoch !== recordingEpoch || !entryOn('agentChat')) return
         transcript.value = '（语音已发送）'
         await chat.send('', { audioFileId: id })
       } catch {
-        uni.showToast({ title: '语音没发出去，试试打字', icon: 'none' })
+        if (alive && epoch === recordingEpoch && entryOn('agentChat')) uni.showToast({ title: '语音没发出去，试试打字', icon: 'none' })
       } finally {
+        uploadTask = null
         uploading.value = false
-        scrollDown()
+        if (alive) scrollDown()
       }
     })
     recorder.onError(() => {
       recording.value = false
-      uni.showToast({ title: '没拿到麦克风权限', icon: 'none' })
+      if (alive && entryOn('agentChat')) uni.showToast({ title: '没拿到麦克风权限', icon: 'none' })
     })
   }
+  await loadFeatureSwitches()
+  if (!alive || !entryOn('agentChat')) return
+  chat.init().catch(() => {})
 })
-onUnload(() => {
-  chat.stop()
+function cancelRecording() {
+  ++recordingEpoch
+  uploadTask?.abort()
+  uploadTask = null
+  cancelled = true
   if (recording.value) recorder?.stop()
+  recording.value = false
+  chat.stop()
+}
+watch(() => entryOn('agentChat'), (on) => { if (!on) cancelRecording() }, { flush: 'sync' })
+onHide(cancelRecording)
+onUnload(() => {
+  alive = false
+  cancelRecording()
 })
 
 function startRec(e: any) {
-  if (!recorder || chat.sending.value) return
+  if (!alive || !entryOn('agentChat') || !recorder || chat.sending.value || uploading.value) return
+  ++recordingEpoch
   cancelled = false
   startY = e.touches?.[0]?.clientY ?? 0
   transcript.value = ''
@@ -165,6 +190,7 @@ function stopRec(cancel: boolean) {
 }
 
 async function send(text: string) {
+  if (!alive || !entryOn('agentChat')) return
   transcript.value = text
   await chat.send(text)
   scrollDown()
@@ -182,7 +208,7 @@ function scrollDown() {
 }
 function goBack() {
   if (getCurrentPages().length > 1) uni.navigateBack()
-  else uni.switchTab({ url: '/pages/agent/Index' })
+  else uni.switchTab({ url: '/pages/dish/List' })
 }
 </script>
 

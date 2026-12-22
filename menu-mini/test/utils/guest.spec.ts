@@ -152,6 +152,7 @@ describe('第三个 Tab：咕嘟 / 推荐', () => {
   it('登录且开关开：恢复「咕嘟」；开关关闭：又是「推荐」；applyTabBar 不覆盖', () => {
     __testUni.setStorage('token', 't')
     featureState.known = true
+    featureState.aiMaster = true
     expect(syncAgentTab()).toBe('agent')
     expect(agentCall().text).toBe('咕嘟')
     expect(agentCall().iconPath).toContain('agent-')

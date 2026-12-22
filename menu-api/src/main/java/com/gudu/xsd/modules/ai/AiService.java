@@ -137,15 +137,16 @@ public class AiService {
             List<String> allergies = List.of();
 
             // 2. 口味画像 + 偏好文本 → 向量召回查询
-            String profile = personalized ? tasteProfileService.profileText(req.memberId()) : "";
+            String profile = personalized && req.memberId() != null ? tasteProfileService.profileText(req.memberId()) : "";
             String pref = (req.preference() == null || req.preference().isBlank())
                     ? "家常菜" : req.preference().trim();
-            String query = profile.isEmpty() ? pref : pref + "，口味类似：" + profile;
+            String query = pref;
             // 2026-08-17 定稿：不排除做过的菜——完全按口味来，真爱菜会反复出现（画像本就来自做菜历史）
 
             // 3. 菜谱向量库召回（带难度/时长过滤）
-            List<Document> hits = dishVectorService.semanticSearch(
-                    query, 50, req.maxDifficulty(), req.maxMinutes());
+            List<Document> hits = req.preference() == null || req.preference().isBlank()
+                    ? localCandidates(profile, personalized ? req.memberId() : null, 50, req.maxDifficulty(), req.maxMinutes())
+                    : dishVectorService.semanticSearch(query, 50, req.maxDifficulty(), req.maxMinutes());
             if (hits.isEmpty()) {
                 logCall("menu_recommend", req.memberId(), reqJson, null,
                         0, 0, BigDecimal.ZERO, "vector", "ok", "vector store empty", start);
@@ -228,53 +229,41 @@ public class AiService {
      */
     public List<MenuCandidate> defaultRecommend(Long memberId, int topN, boolean personalized) {
         int n = topN <= 0 ? 3 : topN;
-        String profile = personalized ? tasteProfileService.profileText(memberId) : "";
-        long total = dishService.count();
-        // L1 无做菜历史：一律按最新录入（2026-08-18 定稿，不论菜谱数量）
-        if (profile.isEmpty()) {
-            return dishService.latestDishes(n).stream().map(d -> {
-                Map<Long, BigDecimal> nut = dishQueryService.nutrition(d.getId(), BigDecimal.ONE);
-                if (nut == null) nut = Map.of();
-                return new MenuCandidate(
-                        List.of(new MenuCandidate.DishItem(d.getId(), d.getName(), BigDecimal.ONE)),
-                        nut, 0, List.of("新录入的菜，尝尝鲜"), "default");
-            }).toList();
-        }
-        // 有做菜历史：
-        //   菜谱 <10 → 按做过次数（hotDishes 聚合，不足补最新）；
-        //   菜谱 ≥10 → L2 画像向量召回。
-        if (total < 10) {
-            return dishService.hotDishes(n).stream().map(d -> {
-                Map<Long, BigDecimal> nut = dishQueryService.nutrition(d.getId(), BigDecimal.ONE);
-                if (nut == null) nut = Map.of();
-                return new MenuCandidate(
-                        List.of(new MenuCandidate.DishItem(d.getId(), d.getName(), BigDecimal.ONE)),
-                        nut, 0,
-                        List.of(d.getCookedCount() != null && d.getCookedCount() > 0
-                                ? "你常做的菜" : "新录入的菜，尝尝鲜"),
-                        "default");
-            }).toList();
-        }
-        // 菜谱 ≥10 且有历史：L2 画像向量召回（无偏好文本时 query 即画像）
-            List<Document> hits = dishVectorService.semanticSearch(profile, n * 3, null, null);
-            List<MenuCandidate> out = new ArrayList<>();
-            Map<Long, String> ingNameCache = new HashMap<>();
-            for (Document d : hits) {
-                if (out.size() >= n) break;
-                Object idObj = d.getMetadata().get("dishId");
-                if (!(idObj instanceof Number num)) continue;
-                Dish dish = dishService.getById(num.longValue());
-                if (dish == null) continue;
-                Map<Long, BigDecimal> nut = dishQueryService.nutrition(dish.getId(), BigDecimal.ONE);
-                if (nut == null) nut = Map.of();
-                ingredientNamesOf(dish.getId(), ingNameCache);
-                out.add(new MenuCandidate(
-                        List.of(new MenuCandidate.DishItem(dish.getId(), dish.getName(), BigDecimal.ONE)),
-                        nut, d.getScore() == null ? 0 : d.getScore(),
-                        List.of("与你近期常做的口味相近"), "default"));
+        String profile = personalized && memberId != null ? tasteProfileService.profileText(memberId) : "";
+        List<Document> hits = localCandidates(profile, personalized ? memberId : null, n, null, null);
+        return hits.stream().map(hit -> dishService.getById(((Number) hit.getMetadata().get("dishId")).longValue()))
+                .filter(java.util.Objects::nonNull).map(dish -> {
+            long id = dish.getId();
+            Map<Long, BigDecimal> nut = dishQueryService.nutrition(id, BigDecimal.ONE);
+            return new MenuCandidate(
+                    List.of(new MenuCandidate.DishItem(id, dish.getName(), BigDecimal.ONE)),
+                    nut == null ? Map.of() : nut, 0,
+                    List.of(profile.isEmpty() ? "新录入的菜，尝尝鲜" : "与你近期常做的口味相近"), "default");
+        }).toList();
+    }
+
+    /** 从当前可见菜谱本地排序，画像不进入任何云查询。 */
+    private List<Document> localCandidates(String profile, Long memberId, int limit, Integer maxDifficulty, Integer maxMinutes) {
+        List<String> favorites = profile.isEmpty() ? List.of() : List.of(profile.split("、"));
+        Map<Long, Dish> visible = new java.util.LinkedHashMap<>();
+        if (memberId != null && !profile.isEmpty()) {
+            for (Long id : tasteProfileService.recentDishIds(memberId, 90)) {
+                Dish dish = dishService.getById(id);
+                if (dish != null) visible.put(id, dish);
             }
-            if (!out.isEmpty()) return out;
-        return List.of();
+        }
+        for (Dish dish : dishService.latestDishes(Math.max(limit, 100))) visible.putIfAbsent(dish.getId(), dish);
+        return visible.values().stream()
+                .filter(d -> !d.isOffline())
+                .filter(d -> maxDifficulty == null || d.getDifficulty() != null && d.getDifficulty() <= maxDifficulty)
+                .filter(d -> maxMinutes == null || d.getCookTime() != null
+                        && d.getCookTime() + (d.getPrepTime() == null ? 0 : d.getPrepTime()) <= maxMinutes)
+                .sorted(java.util.Comparator.<Dish>comparingLong(d -> favorites.stream()
+                        .filter(name -> name.equals(d.getName())).count()).reversed())
+                .limit(limit)
+                .map(d -> Document.builder().id(d.getId().toString()).text(d.getName())
+                        .metadata(Map.of("dishId", d.getId())).score(0.0).build())
+                .toList();
     }
 
     // ---------------- 菜品/一餐营养估算 ----------------

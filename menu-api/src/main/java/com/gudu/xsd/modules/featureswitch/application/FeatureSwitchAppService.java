@@ -32,8 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * </ul>
  *
  * <p>只用于出现内容风险 / 审核要求时一键关闭。
- * 读路径走进程内短缓存 {@link #CACHE_TTL}：本实例切换立即生效，其他实例最迟 TTL 后生效。
- * 读库失败时沿用上次已知值（从未读到则取该类别的默认值）。
+ * 小程序智能总控每次独立读取，失败时关闭。子项读取使用进程内短缓存 {@link #CACHE_TTL}：本实例切换立即生效，其他实例最迟 TTL 后生效。
+ * 小程序智能子项读取异常时关闭。普通入口和其他客户端仍保留原回退策略。
  */
 @Slf4j
 @Service
@@ -41,6 +41,17 @@ public class FeatureSwitchAppService {
 
     public static final Duration CACHE_TTL = Duration.ofSeconds(15);
     public static final int RECENT_CHANGES = 10;
+    public static final String MINI_AI_MASTER = "ai.master.enabled.mp";
+
+    /** 每次读取总控，读取失败时禁止智能调用。 */
+    public boolean miniAiEnabled() {
+        try {
+            return repository.loadLatest(MINI_AI_MASTER).map(FeatureSwitch::enabled).orElse(true);
+        } catch (RuntimeException e) {
+            log.warn("读取小程序智能功能总控失败，暂停智能功能");
+            return false;
+        }
+    }
 
     private final FeatureSwitchRepository repository;
     private final ObjectProvider<AccountQueryApi> accounts;
@@ -75,11 +86,16 @@ public class FeatureSwitchAppService {
     public record PublicStatus(boolean agentChat, boolean cookAsk, boolean vision, boolean mealPlan,
                               boolean estimate, boolean postText, boolean recipeWrite, boolean dishDrafts,
                               boolean shoppingShare, boolean review, boolean share, boolean together,
-                              boolean familyInvite) {
+                              boolean familyInvite, boolean aiMaster) {
     }
 
     /** 是否开放（带短缓存，拦截判定用）。 */
     public boolean isEnabled(FeatureKey feature, Platform platform) {
+        if (feature.group() == FeatureKey.Group.AI && platform == Platform.MP && !miniAiEnabled()) return false;
+        return childEnabled(feature, platform);
+    }
+
+    private boolean childEnabled(FeatureKey feature, Platform platform) {
         String key = feature.key(platform);
         Instant now = clock.instant();
         Cached c = cache.get(key);
@@ -88,7 +104,7 @@ public class FeatureSwitchAppService {
         try {
             enabled = repository.load(key).map(FeatureSwitch::enabled).orElse(feature.defaultEnabled(platform));
         } catch (RuntimeException e) {
-            enabled = c == null ? feature.defaultEnabled(platform) : c.enabled();
+            enabled = feature.group() == FeatureKey.Group.AI && platform == Platform.MP ? false : c == null ? feature.defaultEnabled(platform) : c.enabled();
             log.warn("读取开关 {} 失败，沿用 {}：{}", key, enabled ? "开" : "关", e.getMessage());
         }
         cache.put(key, new Cached(enabled, now.plus(CACHE_TTL)));
@@ -97,25 +113,31 @@ public class FeatureSwitchAppService {
 
     /** 用户侧只读状态（该端）。 */
     public PublicStatus publicStatus(Platform platform) {
-        return new PublicStatus(isEnabled(FeatureKey.AGENT_CHAT, platform),
-                isEnabled(FeatureKey.AGENT_COOK_ASK, platform),
-                isEnabled(FeatureKey.VISION, platform),
-                isEnabled(FeatureKey.MEAL_PLAN, platform),
-                isEnabled(FeatureKey.ESTIMATE, platform),
-                isEnabled(FeatureKey.POST_TEXT, platform),
-                isEnabled(FeatureKey.RECIPE_WRITE, platform),
-                isEnabled(FeatureKey.DISH_DRAFTS, platform),
-                isEnabled(FeatureKey.SHOPPING_SHARE, platform),
-                isEnabled(FeatureKey.REVIEW, platform),
-                isEnabled(FeatureKey.SHARE, platform),
-                isEnabled(FeatureKey.TOGETHER, platform),
-                isEnabled(FeatureKey.FAMILY_INVITE, platform));
+        boolean master = platform != Platform.MP || miniAiEnabled();
+        return new PublicStatus(master && childEnabled(FeatureKey.AGENT_CHAT, platform),
+                master && childEnabled(FeatureKey.AGENT_COOK_ASK, platform),
+                master && childEnabled(FeatureKey.VISION, platform),
+                master && childEnabled(FeatureKey.MEAL_PLAN, platform),
+                master && childEnabled(FeatureKey.ESTIMATE, platform),
+                master && childEnabled(FeatureKey.POST_TEXT, platform),
+                childEnabled(FeatureKey.RECIPE_WRITE, platform), childEnabled(FeatureKey.DISH_DRAFTS, platform),
+                childEnabled(FeatureKey.SHOPPING_SHARE, platform), childEnabled(FeatureKey.REVIEW, platform),
+                childEnabled(FeatureKey.SHARE, platform), childEnabled(FeatureKey.TOGETHER, platform),
+                childEnabled(FeatureKey.FAMILY_INVITE, platform), master);
     }
 
     /** 管理后台：全部开关（AI + 页面入口，类别 × 端，不走缓存）。 */
     public List<SwitchView> viewAll() {
-        return Arrays.stream(FeatureKey.values())
-                .flatMap(f -> Arrays.stream(Platform.values()).map(p -> view(f, p))).toList();
+        var rows = new java.util.ArrayList<SwitchView>();
+        rows.add(masterView());
+        Arrays.stream(FeatureKey.values()).forEach(f -> Arrays.stream(Platform.values()).forEach(p -> rows.add(view(f, p))));
+        return rows;
+    }
+
+    private SwitchView masterView() {
+        FeatureSwitch s = repository.load(MINI_AI_MASTER).orElse(FeatureSwitch.defaultFor(MINI_AI_MASTER, true));
+        return new SwitchView(MINI_AI_MASTER, "aiMaster", "小程序智能功能", "mp", s.enabled(),
+                s.updatedBy(), s.updatedByName(), s.updatedAt(), s.reason(), repository.recentChanges(MINI_AI_MASTER, RECENT_CHANGES));
     }
 
     public SwitchView view(FeatureKey feature, Platform platform) {
@@ -128,6 +150,12 @@ public class FeatureSwitchAppService {
     /** 管理后台：切换（记录操作人、时间、原因），本实例缓存立即失效。switchKey 为带端后缀的完整键。 */
     @Transactional(rollbackFor = Exception.class)
     public SwitchView set(Long operatorId, String switchKey, boolean enabled, String reason) {
+        if (MINI_AI_MASTER.equals(switchKey)) {
+            if (!enabled && (reason == null || reason.isBlank())) throw new BizException("关停请填写原因");
+            repository.save(FeatureSwitch.change(switchKey, enabled, operatorId, operatorName(operatorId),
+                    LocalDateTime.now(clock), reason));
+            return masterView();
+        }
         FeatureKey.Resolved r = FeatureKey.resolve(switchKey).orElseThrow(() -> new BizException("未知的功能开关"));
         FeatureKey feature = r.feature();
         if (!enabled && (reason == null || reason.isBlank())) {
@@ -151,11 +179,15 @@ public class FeatureSwitchAppService {
         return view(feature, r.platform());
     }
 
-    /** 管理后台：某端一键切换全部 AI 类别（页面入口独立，不受影响；同一原因，逐个记日志）。 */
+    /** 管理后台：小程序只切换总控并保留子项；其他客户端按原有逻辑逐项操作。 */
     @Transactional(rollbackFor = Exception.class)
     public List<SwitchView> setAll(Long operatorId, String platformCode, boolean enabled, String reason) {
         Platform platform = Platform.ofCode(platformCode).orElseThrow(() -> new BizException("未知的端"));
         if (!enabled && (reason == null || reason.isBlank())) throw new BizException("关停请填写原因");
+        if (platform == Platform.MP) {
+            set(operatorId, MINI_AI_MASTER, enabled, reason);
+            return List.of(masterView());
+        }
         return FeatureKey.aiKeys().stream()
                 .map(f -> set(operatorId, f.key(platform), enabled, reason)).toList();
     }

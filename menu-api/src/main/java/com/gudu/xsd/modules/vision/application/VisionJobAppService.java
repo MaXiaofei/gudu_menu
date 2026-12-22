@@ -1,5 +1,11 @@
 package com.gudu.xsd.modules.vision.application;
 
+import com.gudu.xsd.modules.featureswitch.application.FeatureSwitchAppService;
+import com.gudu.xsd.modules.featureswitch.application.MiniAiExecution;
+import com.gudu.xsd.modules.featureswitch.domain.model.FeatureKey;
+import com.gudu.xsd.modules.featureswitch.domain.model.Platform;
+import com.gudu.xsd.modules.ai.gateway.application.AiBudgetExceededException;
+import com.gudu.xsd.common.tenant.TenantContextHolder;
 import com.gudu.xsd.common.BizException;
 import com.gudu.xsd.common.security.AiQuotaCategory;
 import com.gudu.xsd.common.security.AiQuotaGate;
@@ -57,6 +63,18 @@ public class VisionJobAppService {
     private final ImageStore imageStore;
     private final Clock clock;
     private final ContentSecurityAppService contentSecurity;
+    private FeatureSwitchAppService switches;
+
+    @Autowired
+    void setSwitches(FeatureSwitchAppService switches) {
+        this.switches = switches;
+    }
+
+    private void requireEnabled(Platform platform) {
+        if (switches != null && !switches.isEnabled(FeatureKey.VISION, platform))
+            throw new BizException(5034, "拍照识别暂停服务");
+    }
+
     private AiQuotaGate quotaGate;
     private Executor executor = defaultExecutor();
 
@@ -86,6 +104,13 @@ public class VisionJobAppService {
 
     @Transactional(rollbackFor = Exception.class)
     public VisionJobView create(Long memberId, String mode, String imageUrl) {
+        return create(memberId, mode, imageUrl, MiniAiExecution.platform());
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public VisionJobView create(Long memberId, String mode, String imageUrl,
+                                Platform platform) {
+        requireEnabled(platform);
         // 按登录账号计，不按成员档案；超限 429，Redis 故障拒绝
         if (quotaGate != null) quotaGate.require(AiQuotaCategory.VISION, AiQuotaGate.currentAccountId(memberId));
         VisionJob job = VisionJob.create(memberId, VisionMode.of(mode), imageUrl, LocalDateTime.now(clock));
@@ -96,11 +121,11 @@ public class VisionJobAppService {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    submit(id, account);
+                    submit(id, account, platform);
                 }
             });
         } else {
-            submit(id, account);
+            submit(id, account, platform);
         }
         return view(job);
     }
@@ -111,18 +136,26 @@ public class VisionJobAppService {
 
     /** 执行识别（异步线程内调用；失败记 FAILED，不抛出）。 */
     void process(Long jobId, Long account) {
+        process(jobId, account, MiniAiExecution.platform());
+    }
+
+    void process(Long jobId, Long account, Platform platform) {
         Optional<VisionJob> found = repository.findById(jobId);
         if (found.isEmpty()) return;
         VisionJob job = found.get();
         try {
             // AI 输出检测只在这里做一次，处理后的结果随任务落库；GET/轮询直接读已处理结果，不再调内容安全
-            RecognitionResult r = review(provider.recognize(job.mode(), job.imageUrl()), account);
+            requireEnabled(platform);
+            RecognitionResult raw = MiniAiExecution.with(platform,
+                    () -> provider.recognize(job.mode(), job.imageUrl()));
+            requireEnabled(platform);
+            RecognitionResult r = review(raw, account);
             job.complete(aligner.align(r.items()), r.recipe(), r.degraded());
         } catch (RuntimeException e) {
             log.warn("识别失败 job={} provider={}: {}", jobId, provider.name(), e.getMessage());
             // 全站今日 AI 额度用完：如实告知，别让用户反复换角度重拍
-            job.fail(e instanceof com.gudu.xsd.modules.ai.gateway.application.AiBudgetExceededException
-                    ? com.gudu.xsd.modules.ai.gateway.application.AiBudgetExceededException.MESSAGE
+            job.fail(e instanceof AiBudgetExceededException
+                    ? AiBudgetExceededException.MESSAGE
                     : "识别失败，请换个角度再拍一张");
         }
         repository.save(job);
@@ -176,9 +209,9 @@ public class VisionJobAppService {
         if (removed > 0) log.info("清理过期识别任务 {} 条", removed);
     }
 
-    private void submit(Long id, Long account) {
+    private void submit(Long id, Long account, Platform platform) {
         try {
-            executor.execute(com.gudu.xsd.common.tenant.TenantContextHolder.wrap(() -> process(id, account)));
+            executor.execute(TenantContextHolder.wrap(() -> process(id, account, platform)));
         } catch (RuntimeException e) { // 队列满：同步失败标记，避免任务永远 PENDING
             repository.findById(id).ifPresent(j -> {
                 j.fail("识别排队人数太多，请稍后再试");

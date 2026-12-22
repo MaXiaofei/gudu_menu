@@ -4,6 +4,7 @@
        名称可改、可选备选名、数量步进、保质期自动；点「放进余量」前不写库。菜谱截图模式展示识别出的菜谱。 -->
   <view class="page">
     <ui-feature-paused feature="vision" />
+    <template v-if="entryOn('vision')">
     <ui-back-header title="确认识别结果">
       <template #action>
         <view class="again" @click="again"><ui-icon name="camera" :size="14" /><text class="again-txt">再拍一层</text></view>
@@ -63,6 +64,7 @@
         <text class="btn-txt">{{ job.mode === 'RECIPE' ? '存为我的菜谱草稿' : `放进余量 · ${checked.length} 样` }}</text>
       </view>
     </view>
+    </template>
   </view>
 </template>
 
@@ -82,17 +84,19 @@ const applying = ref(false)
 const jobId = ref(0)
 const img = ref('')
 
-onLoad((q: any) => {
-  loadFeatureSwitches()
+onLoad(async (q: any) => {
+  await loadFeatureSwitches()
   jobId.value = Number(q?.jobId) || 0
   img.value = q?.img ? decodeURIComponent(q.img) : ''
   load()
 })
 
 async function load() {
+  if (!entryOn('vision')) return
   loading.value = true
   try {
     job.value = await getJob(jobId.value)
+    if (!entryOn('vision')) return
     rows.value = toReviewRows(job.value.items || [])
   } catch {
     job.value = null
@@ -111,6 +115,7 @@ function toggleAll() {
 }
 
 async function apply() {
+  if (!entryOn('vision')) return
   if (applying.value || !job.value) return
   applying.value = true
   try {
@@ -142,6 +147,7 @@ async function apply() {
 }
 
 function again() {
+  if (!entryOn('vision')) return
   uni.redirectTo({ url: PAGES.scan })
 }
 </script>

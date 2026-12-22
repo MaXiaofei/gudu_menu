@@ -186,3 +186,14 @@ describe('utils/request 错误码提示', () => {
     await expect(request({ url: '/x', method: 'POST', timeoutMsg: '排餐时间较长' })).rejects.toThrow('网络异常，请检查网络')
   })
 })
+
+it('明确确认的写操作遇到 401 不自动重登重放', async () => {
+  __testUni.resetStorage()
+  __testUni.setStorage('token', 'abc')
+  __testUni.setStorage('login_via', 'wx')
+  vi.mocked(__testUni.mocks.request).mockReset().mockResolvedValue({
+    data: { code: 401, msg: '登录失效' }, statusCode: 200,
+  } as any)
+  await expect(request({ url: '/family/current/recipe-index-consent', method: 'PUT', noReplay: true })).rejects.toThrow()
+  expect(__testUni.mocks.request).toHaveBeenCalledTimes(1)
+})

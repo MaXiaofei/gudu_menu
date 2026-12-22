@@ -3,6 +3,7 @@
   <!-- AI 一周餐程（prototype WeekPlan；周一至周日，默认下周）：约束 → 校验结果 → 7 天 × 午/晚 → 换一道 → 一键生成食集与采购。 -->
   <view class="page">
     <ui-feature-paused feature="mealPlan" />
+    <template v-if="entryOn('mealPlan')">
     <ui-back-header title="AI 一周餐程" :subtitle="rangeText">
       <template #action>
         <view class="redo" :class="{ disabled: loading }" data-testid="plan-redo" @click="generate"><ui-icon name="undo" :size="14" /><text class="redo-txt">重新排</text></view>
@@ -85,12 +86,13 @@
         <text class="btn-txt">{{ applying ? '生成中…' : `生成 ${days.length} 个食集和采购清单` }}</text>
       </view>
     </view>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { loadFeatureSwitches } from '@/utils/featureSwitch'
+import { entryOn, loadFeatureSwitches } from '@/utils/featureSwitch'
 import { onLoad } from '@dcloudio/uni-app'
 import {
   applyDraft,
@@ -146,8 +148,10 @@ const checkSub = computed(() => {
 })
 
 onLoad(async (q: any) => {
-  loadFeatureSwitches()
+  await loadFeatureSwitches()
+  if (!entryOn('mealPlan')) return
   members.value = await listMembers().catch(() => [])
+  if (!entryOn('mealPlan')) return
   if (q?.draftId) {
     loading.value = true
     draft.value = await getDraft(Number(q.draftId)).catch(() => null)
@@ -157,7 +161,7 @@ onLoad(async (q: any) => {
 
 async function generate() {
   // 防重入：排餐一次要二三十秒，加载中再点会并发多个请求，各自消耗每日次数
-  if (generating) return
+  if (generating || !entryOn('mealPlan')) return
   generating = true
   loading.value = true
   try {

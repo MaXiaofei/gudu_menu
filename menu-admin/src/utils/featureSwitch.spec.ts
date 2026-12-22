@@ -53,7 +53,7 @@ describe('生成式 AI 紧急关停开关文案', () => {
     const off = featureConfirmCopy('小程序咕嘟助手', false, '咕嘟助手')
     expect(off.title).toBe('紧急关停小程序咕嘟助手')
     expect(off.confirm).toBe('确认关停')
-    expect(off.message).toContain('历史仍可查看')
+    expect(off.message).toContain('咕嘟入口隐藏')
     expect(featureConfirmCopy('App问咕嘟', false, '问咕嘟').message).toContain('跟做模式其余功能不受影响')
     expect(featureConfirmCopy('小程序拍照识别', false, '拍照识别').message).toContain('已有识别结果仍可查看')
     expect(featureConfirmCopy('小程序一周餐程', false, '一周餐程').message).toContain('已生成的餐程仍可查看')
@@ -70,9 +70,9 @@ describe('生成式 AI 紧急关停开关文案', () => {
   })
 
   it('一键操作文案', () => {
-    expect(platformBatchCopy('mp', false).title).toBe('小程序一键关闭全部 AI')
+    expect(platformBatchCopy('mp', false).title).toBe('紧急关停小程序智能功能')
     expect(platformBatchCopy('mp', false).message).toContain('拍照识别')
-    expect(platformBatchCopy('mp', true).confirm).toBe('确认全部恢复')
+    expect(platformBatchCopy('mp', true).confirm).toBe('按原设置恢复')
   })
 })
 

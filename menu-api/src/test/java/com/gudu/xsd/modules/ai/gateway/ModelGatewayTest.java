@@ -61,6 +61,66 @@ class ModelGatewayTest {
     }
 
     @Test
+    void 小程序关闭阻止重试与迟到交付_审核和App仍独立() {
+        var switches = org.mockito.Mockito.mock(
+                com.gudu.xsd.modules.featureswitch.application.FeatureSwitchAppService.class);
+        org.mockito.Mockito.when(switches.miniAiEnabled()).thenReturn(true, true, false);
+        org.springframework.test.util.ReflectionTestUtils.setField(gateway, "switches", switches);
+        transport.behavior.put("DeepSeek", k -> { throw TransportException.timeout("timeout"); });
+        var mp = com.gudu.xsd.modules.featureswitch.domain.model.Platform.MP;
+        var app = com.gudu.xsd.modules.featureswitch.domain.model.Platform.APP;
+        assertThatThrownBy(() -> com.gudu.xsd.modules.featureswitch.application.MiniAiExecution.with(mp,
+                () -> gateway.chat(chat()))).isInstanceOf(com.gudu.xsd.common.BizException.class);
+        assertThat(transport.calls).hasSize(1);
+        transport.behavior.put("DeepSeek", k -> ModelReply.text("ok"));
+        assertThat(com.gudu.xsd.modules.featureswitch.application.MiniAiExecution.with(app,
+                () -> gateway.chat(chat())).content()).isEqualTo("ok");
+        assertThat(com.gudu.xsd.modules.featureswitch.application.MiniAiExecution.with(mp,
+                () -> gateway.chat(ChatRequest.text("community_moderation", "sys", "hi", false))).content())
+                .isEqualTo("ok");
+    }
+
+    @Test
+    void 已发送结果在总控关闭后不交付_仍记录调用() {
+        var switches = org.mockito.Mockito.mock(
+                com.gudu.xsd.modules.featureswitch.application.FeatureSwitchAppService.class);
+        org.mockito.Mockito.when(switches.miniAiEnabled()).thenReturn(true, true, false);
+        org.springframework.test.util.ReflectionTestUtils.setField(gateway, "switches", switches);
+        transport.behavior.put("DeepSeek", k -> ModelReply.text("late"));
+        assertThatThrownBy(() -> com.gudu.xsd.modules.featureswitch.application.MiniAiExecution.with(
+                com.gudu.xsd.modules.featureswitch.domain.model.Platform.MP, () -> gateway.chat(chat())))
+                .isInstanceOf(com.gudu.xsd.common.BizException.class);
+        assertThat(transport.calls).hasSize(1);
+        assertThat(calls.rows).hasSize(1);
+    }
+
+    @Test
+    void 规则兜底期间关闭不交付且营养场景检查子项() {
+        var switches = org.mockito.Mockito.mock(
+                com.gudu.xsd.modules.featureswitch.application.FeatureSwitchAppService.class);
+        var mp = com.gudu.xsd.modules.featureswitch.domain.model.Platform.MP;
+        var estimate = com.gudu.xsd.modules.featureswitch.domain.model.FeatureKey.ESTIMATE;
+        org.mockito.Mockito.when(switches.isEnabled(estimate, mp)).thenReturn(false);
+        org.springframework.test.util.ReflectionTestUtils.setField(gateway, "switches", switches);
+        for (String scene : List.of("dish_estimate", "nutrition_fill")) {
+            assertThatThrownBy(() -> com.gudu.xsd.modules.featureswitch.application.MiniAiExecution.with(mp,
+                    () -> gateway.chat(ChatRequest.text(scene, "sys", "hi", false))))
+                    .isInstanceOf(com.gudu.xsd.common.BizException.class);
+        }
+        assertThat(transport.calls).isEmpty();
+
+        org.mockito.Mockito.when(switches.miniAiEnabled()).thenReturn(true);
+        ChatRequest rule = new ChatRequest(Capability.CHAT, "test", List.of(ChatMessage.user("hi")), List.of(), false,
+                null, null, req -> {
+                    org.mockito.Mockito.when(switches.miniAiEnabled()).thenReturn(false);
+                    return ModelReply.text("late rule");
+                }, true);
+        assertThatThrownBy(() -> com.gudu.xsd.modules.featureswitch.application.MiniAiExecution.with(mp,
+                () -> gateway.chat(rule))).isInstanceOf(com.gudu.xsd.common.BizException.class);
+        assertThat(transport.calls).isEmpty();
+    }
+
+    @Test
     void 主模型成功_不降级_按高峰价计成本() {
         transport.behavior.put("DeepSeek", k -> new ModelReply("ok", null, List.of(), new TokenUsage(1_000_000, 500_000, 1_000_000)));
         ChatResult r = gateway.chat(chat());

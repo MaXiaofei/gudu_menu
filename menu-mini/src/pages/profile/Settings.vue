@@ -25,13 +25,14 @@
         </view>
       </view>
       <text v-if="error" class="err" data-testid="settings-error">{{ error }}</text>
-      <text class="foot">关闭后不影响菜谱搜索、余量、采购清单等功能；你主动发给咕嘟的问题仍会结合家里的情况回答。</text>
+      <text class="foot">关闭后不影响菜谱搜索、余量、采购清单等功能。<template v-if="entryOn('agentChat')">你主动发给咕嘟的问题仍会结合家里的情况回答。</template></text>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { entryOn, loadFeatureSwitches } from '@/utils/featureSwitch'
 import { onShow } from '@dcloudio/uni-app'
 import {
   getPreference, setPersonalizedRecommend, PERSONALIZED_HINT_OFF, PERSONALIZED_HINT_ON,
@@ -43,6 +44,7 @@ const saving = ref(false)
 const error = ref('')
 
 onShow(async () => {
+  void loadFeatureSwitches()
   try {
     on.value = (await getPreference()).personalizedRecommend
     error.value = ''

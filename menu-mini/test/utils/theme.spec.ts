@@ -36,6 +36,7 @@ describe('utils/theme 双主题', () => {
   it('setTheme：持久化 + 响应式状态 + T 跟随 + tabBar 同步', () => {
     __testUni.setStorage('token', 't')
     featureState.known = true
+    featureState.aiMaster = true
     setTheme('matcha')
     expect(__testUni.getStorage(THEME_STORAGE_KEY)).toBe('matcha')
     expect(themeState.name).toBe('matcha')

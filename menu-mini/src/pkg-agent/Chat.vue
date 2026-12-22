@@ -3,7 +3,8 @@
   <!-- 咕嘟对话（prototype AgentChat）：SSE 流式；工具调用链、内嵌卡片、确认卡、撤销、👍👎。 -->
   <view class="page">
     <!-- 咕嘟助手紧急关停：整页暂停提示（历史与删除入口不在本页之外受影响） -->
-    <ui-agent-paused />
+    <ui-agent-paused v-if="!entryOn('agentChat')" />
+    <template v-if="entryOn('agentChat')">
     <view class="top" :style="{ paddingTop: inset + 'px' }">
       <text class="back" @click="goBack">‹</text>
       <image class="gudu" src="/static/brand/logo.png" mode="aspectFit" />
@@ -73,12 +74,13 @@
         <view v-else class="send off" data-testid="chat-send"><ui-icon name="send" tone="white" :size="18" /></view>
       </view>
     </view>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, nextTick, watch } from 'vue'
-import { onLoad, onUnload } from '@dcloudio/uni-app'
+import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app'
 import { listMembers } from '@/api/member'
 import { clearSessions, deleteSession, ensureSession, forgetCurrentSession } from '@/api/agent'
 import { useAgentChat } from '@/composables/useAgentChat'
@@ -111,8 +113,15 @@ const followUps = computed(() => {
   return ['冰箱里的能做什么', '这周给朵朵安排辅食']
 })
 
+let alive = true
+let generation = 0
+watch(() => entryOn('agentChat'), on => { if (!on) ++generation }, { flush: 'sync' })
+let firstShow = true
+onShow(() => { if (firstShow) firstShow = false; else void loadFeatureSwitches() })
 onLoad(async (q: any) => {
-  loadFeatureSwitches()
+  const current = generation
+  await loadFeatureSwitches()
+  if (!alive || current !== generation || !entryOn('agentChat')) return
   listMembers()
     .then((ms) => (family.value = ms.map((m) => ({ id: m.id, name: m.name, avatarUrl: (m as any).avatarUrl ?? null, tags: m.audienceTags }))))
     .catch(() => {})
@@ -122,10 +131,13 @@ onLoad(async (q: any) => {
   } catch {
     // 会话创建失败：发送时会再试
   }
-  const first = q?.q ? decodeURIComponent(q.q) : ''
+  if (!alive || current !== generation || !entryOn('agentChat')) return
+  let first = ''
+  try { first = q?.q ? decodeURIComponent(q.q) : '' } catch { /* 参数无效 */ }
   if (first) ask(first)
 })
-onUnload(() => chat.stop())
+onHide(() => { ++generation; chat.stop() })
+onUnload(() => { alive = false; chat.stop() })
 
 watch(
   () => [chat.messages.length, chat.messages[chat.messages.length - 1]?.text.length, chat.messages[chat.messages.length - 1]?.cards.length],
@@ -144,10 +156,11 @@ function onSend() {
 }
 
 async function newSession() {
+  if (!entryOn('agentChat')) return
   chat.stop()
   chat.messages.splice(0)
   const id = await ensureSession(true).catch(() => '')
-  if (id) await chat.init(id)
+  if (id && alive && entryOn('agentChat')) await chat.init(id)
 }
 
 /** 右上角菜单：删除本对话 / 清空全部对话记录（二次确认；隐私政策 §三.2 用户可自行删除 AI 对话）。 */

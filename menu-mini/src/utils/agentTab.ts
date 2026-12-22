@@ -1,10 +1,6 @@
 /**
- * 底部第三个 Tab：「咕嘟」或「推荐」。
- *
- * 小程序 tabBar 是 pages.json 静态配置，运行时不能删 Tab；
- * 个人主体小程序不能提供 AI 深度合成，所以 AI 关停（后台开关 agentChat=false）与游客态都不展示咕嘟助手：
- * Tab 页 pages/agent/Index 整页渲染「推荐」内容，tabBar 文字改「推荐」、图标换 static/tabbar/recommend-*。
- * 登录且开关开 → 咕嘟助手，恢复「咕嘟」文字与图标。
+ * 微信自定义底栏仅在已登录且本次验证通过时显示咕嘟，其余情况直接移除该项。
+ * 原页面和其他端保留推荐模式，用于旧路径或非微信底栏的兼容回退。
  */
 import { reactive } from 'vue'
 
@@ -17,7 +13,7 @@ export const AGENT_TAB_ITEMS: Record<AgentTabMode, { text: string; icon: string 
 }
 
 /**
- * 游客、开关关闭、开关状态未知（还没拉到也没有本地缓存）都显示推荐；登录且开关开显示咕嘟。
+ * 推荐模式在微信底栏不占位置。
  * 只看咕嘟助手（agentChat），问咕嘟 / 拍照识别 / 一周餐程的组合绝不影响标签。
  */
 export function resolveAgentTabMode(loggedIn: boolean, agentChat: boolean, known = true): AgentTabMode {
