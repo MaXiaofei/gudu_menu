@@ -1,0 +1,209 @@
+package com.gudu.xsd.modules.dish.knowledge;
+
+import java.time.*;
+import java.util.*;
+
+/** 持久化隔离评测尝试。发送在事务之外，未知状态保留费用。 */
+final class RecipeAnswerLedger {
+    private static final long HOLD = 281600;
+    private static final long RERANK_HOLD = 512000;
+    private static final long CAP = 10000000;
+    private final RecipeDatabase db;
+    private final RecipeBudget budget;
+    private final Clock clock;
+
+    record Ticket(String id, String month) {}
+
+    RecipeAnswerLedger(RecipeDatabase db, RecipeBudget budget, Clock clock) {
+        this.db = db;
+        this.budget = budget;
+        this.clock = clock;
+    }
+
+    boolean allowed() {
+        try {
+            return db.fresh(this::allowedCurrent);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private boolean allowedCurrent() {
+        return budget.allowedCurrent(RecipeTrialRunner.EVAL)
+                    && db.sql.queryForObject(
+                            "select count(*) from recipe_cloud_grant where purpose='ANSWER_EVAL'"
+                                    + " and subject_id=0 and expires_at>?",
+                            Integer.class, clock.millis()) == 1;
+    }
+
+    private boolean valid(String run, String phase, String question, int round, String hash) {
+        return run != null && run.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+                && ("DEV".equals(phase) && Set.of("D01", "D02").contains(question == null ? "" : question)
+                        || ("SEMANTIC".equals(phase) || "RERANK".equals(phase)) && round == 1 && question != null
+                        && question.matches("M(?:0[1-9]|1[0-9]|2[0-4])")
+                        || "HOLDOUT".equals(phase) && question != null && question.matches("H0[1-8]"))
+                && (round == 1 || round == 2) && hash != null && hash.matches("[0-9a-f]{64}");
+    }
+
+    private record Rates(long hold, long input, long output, int outputLimit, String space) {}
+    private Rates rates(String phase) {
+        return "RERANK".equals(phase)
+                ? new Rates(RERANK_HOLD, 500L, 0L, 0, "cn-beijing/qwen3-rerank")
+                : new Rates(HOLD, 200L, 800L, 96, "cn-beijing/qwen3.7-flash");
+    }
+
+    private void lockRun(String run) {
+        db.sql.queryForObject("select run_id from recipe_answer_run where run_id=? for update",
+                String.class, run);
+    }
+
+    Ticket reserve(String run, String phase, String question, int round, String hash) {
+        if (!valid(run, phase, question, round, hash) || !allowed()) return null;
+        try {
+            return db.fresh(() -> {
+                db.sql.update("insert into recipe_answer_run(run_id) values(?)"
+                        + " on duplicate key update run_id=run_id", run);
+                lockRun(run);
+                if (!allowedCurrent()) return null;
+                var previous = db.sql.query("""
+                        select round_no,question_hash,state from recipe_answer_attempt
+                        where run_id=? and phase=? and question_id=?
+                        """, (r,n) -> new Object[]{r.getInt(1),r.getString(2),r.getString(3)},
+                        run, phase, question);
+                if (previous.size() != round - 1) return null;
+                if (round == 2 && (!hash.equals(previous.get(0)[1])
+                        || !"SETTLED".equals(previous.get(0)[2]))) return null;
+                if (db.sql.queryForObject("""
+                        select count(*) from recipe_answer_attempt where run_id=?
+                        and state in ('RESERVED','SENT','UNKNOWN')
+                        """, Integer.class, run) != 0) return null;
+                Rates rates = rates(phase);
+                long hold = rates.hold();
+                LocalDate day = LocalDate.now(clock.withZone(RecipeBudget.ZONE));
+                String month = YearMonth.from(day).toString();
+                db.sql.update("insert into recipe_month(month_key) values(?)"
+                        + " on duplicate key update month_key=month_key", month);
+                db.sql.queryForObject("select reserved from recipe_month where month_key=? for update",
+                        Long.class, month);
+                Long total = db.sql.queryForObject("""
+                        select coalesce(sum(coalesce(c.actual,c.reserved)),0)
+                        from recipe_answer_attempt a join recipe_charge c on c.attempt=a.attempt
+                        where a.run_id=? and a.state<>'RELEASED'
+                        """, Long.class, run);
+                if (total == null || total > CAP - hold || !budget.dailyFits(day,hold)
+                        || !allowedCurrent()) return null;
+                int updated = db.sql.update("""
+                        update recipe_month set reserved=reserved+? where month_key=?
+                        and blocked=0 and spent+reserved+?<=?
+                        """, hold,month,hold,budget.limit());
+                if (updated != 1) return null;
+                String id = UUID.randomUUID().toString();
+                db.sql.update("""
+                        insert into recipe_charge(attempt,month_key,billed_on,purpose,space_id,
+                        rate_nano,reserved,created_ms,cancelled) values(?,?,?,'ANSWER_EVAL',?,?,?,?,false)
+                        """, id,month,day,rates.space(),rates.input(),hold,clock.millis());
+                db.sql.update("""
+                        insert into recipe_answer_attempt(attempt,run_id,phase,question_id,round_no,
+                        question_hash,state,input_nano_per_token,output_nano_per_token)
+                        values(?,?,?,?,?,?,'RESERVED',?,?)
+                        """, id,run,phase,question,round,hash,rates.input(),rates.output());
+                return new Ticket(id,month);
+            });
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private String runOf(Ticket t) {
+        if (t == null || t.id() == null || t.month() == null) return null;
+        var runs = db.sql.queryForList("""
+                select a.run_id from recipe_answer_attempt a join recipe_charge c
+                on c.attempt=a.attempt where a.attempt=? and c.month_key=?
+                """, String.class,t.id(),t.month());
+        return runs.size() == 1 ? runs.get(0) : null;
+    }
+
+    private String state(Ticket t) {
+        return db.sql.queryForObject("select state from recipe_answer_attempt where attempt=?",
+                String.class,t.id());
+    }
+
+    private String phase(Ticket t) {
+        return db.sql.queryForObject("select phase from recipe_answer_attempt where attempt=?", String.class, t.id());
+    }
+
+    private void lockMonth(Ticket t) {
+        db.sql.queryForObject("select reserved from recipe_month where month_key=? for update",
+                Long.class,t.month());
+    }
+
+    boolean begin(Ticket t) {
+        return begin(t, true);
+    }
+
+    /** 预留之后、发送之前发现原文失效，按未发释放。 */
+    boolean begin(Ticket t, boolean current) {
+        try {
+            return db.fresh(() -> {
+                String run = runOf(t);
+                if (run == null) return false;
+                lockRun(run);
+                lockMonth(t);
+                long hold = rates(phase(t)).hold();
+                if (!"RESERVED".equals(state(t))) return false;
+                LocalDate today = LocalDate.now(clock.withZone(RecipeBudget.ZONE));
+                var billed = db.sql.queryForObject("select billed_on from recipe_charge where attempt=?",
+                        java.sql.Date.class,t.id()).toLocalDate();
+                Integer blocked = db.sql.queryForObject("select blocked from recipe_month where month_key=?",
+                        Integer.class,t.month());
+                if (!current || !allowedCurrent() || blocked == null || blocked != 0 || !today.equals(billed)
+                        || !YearMonth.from(today).toString().equals(t.month())) {
+                    db.sql.update("update recipe_answer_attempt set state='RELEASED' where attempt=?",t.id());
+                    db.sql.update("update recipe_charge set actual=0,tokens=0,cancelled=true where attempt=?",
+                            t.id());
+                    db.sql.update("update recipe_month set reserved=reserved-? where month_key=?",hold,t.month());
+                    return false;
+                }
+                db.sql.update("update recipe_answer_attempt set state='SENT' where attempt=?",t.id());
+                return true;
+            });
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    boolean settle(Ticket t, int input, int output) {
+        try {
+            return db.fresh(() -> {
+                String run = runOf(t);
+                if (run == null) return false;
+                lockRun(run);
+                lockMonth(t);
+                String phase = phase(t);
+                Rates rates = rates(phase);
+                long hold = rates.hold();
+                if (!"SENT".equals(state(t))) return false;
+                if (input < 0 || input > 1024 || output < 0 || output > rates.outputLimit()
+                        || input + output == 0) {
+                    db.sql.update("update recipe_answer_attempt set state='UNKNOWN' where attempt=?",t.id());
+                    db.sql.update("update recipe_month set blocked=1 where month_key=?",t.month());
+                    return false;
+                }
+                long cost = input * rates.input() + output * rates.output();
+                db.sql.update("""
+                        update recipe_answer_attempt set state='SETTLED',input_tokens=?,output_tokens=?
+                        where attempt=?
+                        """,input,output,t.id());
+                db.sql.update("update recipe_charge set actual=?,tokens=? where attempt=?",
+                        cost,input+output,t.id());
+                db.sql.update("update recipe_month set reserved=reserved-?,spent=spent+? where month_key=?",
+                        hold,cost,t.month());
+                db.sql.update("update recipe_month set warned=1 where month_key=? and warned=0 and spent>=?",
+                        t.month(), Math.min(16 * RecipeBudget.YUAN, budget.limit() * 4 / 5));
+                return true;
+            });
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+}

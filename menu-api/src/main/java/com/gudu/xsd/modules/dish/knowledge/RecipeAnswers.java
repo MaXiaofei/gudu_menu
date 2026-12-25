@@ -38,6 +38,9 @@ public class RecipeAnswers {
         List<Integer> choose(String task, String action, List<Candidate> candidates, BooleanSupplier valid);
     }
 
+    /** 隔离语义评测专用。每次请求仅一个动作，允许等义原文和无依据拒答。 */
+    interface SemanticPicker extends Picker {}
+
     private record Snapshot(Status status, Recipe recipe) {
         Snapshot(Status status) {
             this(status, null);
@@ -67,7 +70,8 @@ public class RecipeAnswers {
             if (before.recipe() == null) return new Result(before.status(), List.of());
             Recipe recipe = before.recipe();
             BooleanSupplier valid = () -> before.equals(snapshot(identity, request));
-            var items = RecipeQuestions.answer(recipe, request.question(), (action, candidates) -> {
+            var items = RecipeQuestions.answer(recipe, request.question(), picker instanceof SemanticPicker,
+                    (action, candidates) -> {
                 if (picker == null || !options.isolated || recipe.family() != null || !valid.getAsBoolean())
                     return List.of();
                 return picker.choose(request.task(), action, List.copyOf(candidates), valid);

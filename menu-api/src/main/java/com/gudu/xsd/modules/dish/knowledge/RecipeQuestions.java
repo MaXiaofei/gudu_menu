@@ -45,6 +45,11 @@ final class RecipeQuestions {
 
     static List<RecipeAnswers.Item> answer(Recipe recipe, String question,
             BiFunction<String,List<RecipeAnswers.Candidate>,List<Integer>> pick) {
+        return answer(recipe, question, false, pick);
+    }
+
+    static List<RecipeAnswers.Item> answer(Recipe recipe, String question, boolean semantic,
+            BiFunction<String,List<RecipeAnswers.Candidate>,List<Integer>> pick) {
         if (recipe == null || question == null || question.length() > 400 || question.isBlank())
             return List.of(plain(CLARIFY, "请明确菜谱和问题。"));
         if (UNSAFE.matcher(question).find())
@@ -57,12 +62,14 @@ final class RecipeQuestions {
             if (!q.isEmpty()) seen.add(q);
         }
         if (seen.size() > 4) return List.of(plain(CLARIFY, "一次最多询问四项。"));
+        if (semantic && seen.stream().filter(ACTION.asMatchPredicate()).count() > 1)
+            return List.of(plain(CLARIFY, "请一次确认一个动作。"));
         List<RecipeAnswers.Item> out = new ArrayList<>();
         for (String q : seen) {
             if (UNSUPPORTED.matcher(q).find()) {
                 out.add(plain(MISSING, "无法从菜谱原文确认该请求。"));
             } else if (ACTION.matcher(q).matches()) {
-                out.addAll(actions(recipe, q, pick));
+                out.addAll(actions(recipe, q, semantic, pick));
             } else out.add(one(recipe, q));
         }
         return out.isEmpty() ? List.of(plain(CLARIFY, "请明确问题。")) : List.copyOf(out);
@@ -90,11 +97,12 @@ final class RecipeQuestions {
         return plain(CLARIFY, "请明确要查询的食材、步号或动作。");
     }
 
-    private static List<RecipeAnswers.Item> actions(Recipe r, String q,
+    private static List<RecipeAnswers.Item> actions(Recipe r, String q, boolean semantic,
             BiFunction<String,List<RecipeAnswers.Candidate>,List<Integer>> pick) {
         String verb = q.replaceFirst("^(哪一步|哪几步|哪步)(需要|要|会)?", "")
                 .replaceFirst("(是)?哪一步$", "");
         List<RecipeAnswers.Candidate> candidates = new ArrayList<>();
+        if (semantic) return semanticAction(r, verb, pick);
         boolean negative = false;
         for (int i=0; i<r.steps().size(); i++) {
             String raw = r.steps().get(i).raw();
@@ -119,6 +127,36 @@ final class RecipeQuestions {
         if (chosen == null || chosen.size() != expected.size() || !expected.equals(new HashSet<>(chosen)))
             return List.of(plain(CLARIFY, "无法确认对应步骤。"));
         return candidates.stream().map(c -> fact(r, null, c.step(), "第" + c.step() + "步", null)).toList();
+    }
+
+    /** 只给模型当前菜谱的完整短步骤。保留否定及干扰项，不能静默截断造成语义反转。 */
+    private static List<RecipeAnswers.Item> semanticAction(Recipe recipe, String verb,
+            BiFunction<String,List<RecipeAnswers.Candidate>,List<Integer>> pick) {
+        var missing = List.of(plain(MISSING, "无法从当前菜谱确认该动作。"));
+        if (pick == null || recipe.family() != null || recipe.steps().isEmpty()
+                || recipe.steps().size() > 20 || verb.isBlank()) return missing;
+        var candidates = new ArrayList<RecipeAnswers.Candidate>();
+        for (int i = 0; i < recipe.steps().size(); i++) {
+            String raw = recipe.steps().get(i).raw();
+            if (unsafe(raw) || raw.isBlank() || raw.length() > 120) return missing;
+            candidates.add(new RecipeAnswers.Candidate(i + 1, raw));
+        }
+        List<Integer> selected = pick.apply(verb, List.copyOf(candidates));
+        if (selected == null || selected.isEmpty() || selected.size() > candidates.size()) return missing;
+        var positions = new TreeSet<Integer>();
+        for (Integer n : selected)
+            if (n == null || n < 1 || n > candidates.size() || !positions.add(n)) return missing;
+        var items = new ArrayList<RecipeAnswers.Item>();
+        for (int n : positions) {
+            var item = fact(recipe, null, n, "第" + n + "步", null);
+            var e = item.evidence();
+            String raw = candidates.get(n - 1).text();
+            if (e == null || e.dishId() != recipe.id() || !recipe.digest().equals(e.digest())
+                    || !e.field().equals("step/" + n) || !raw.equals(e.value())
+                    || !e.spans().equals(List.of(new Recipe.Span(n - 1, 0, raw.length())))) return missing;
+            items.add(item);
+        }
+        return List.copyOf(items);
     }
 
     private static boolean unsafe(String raw) {

@@ -42,6 +42,8 @@ class TenantGuardTest {
             "com.gudu.xsd.modules.dish.knowledge.RecipeState",
             "com.gudu.xsd.modules.dish.knowledge.RecipeWorker",
             "com.gudu.xsd.modules.dish.knowledge.RecipeBudget",
+            // 只读取隔离评测许可、全局开关和费用，不查询用户或家庭原文。
+            "com.gudu.xsd.modules.dish.knowledge.RecipeAnswerLedger",
             // 独立评测库，仅按当前超管读写其合成评测记录。
             "com.gudu.xsd.modules.dish.knowledge.RecipeEvaluation",
             // 主理人操作锁定当前家庭并重验账号、成员和角色。失效清理仅返回家庭与授权版本。
