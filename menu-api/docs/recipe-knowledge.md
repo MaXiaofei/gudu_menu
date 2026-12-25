@@ -2,6 +2,10 @@
 
 默认关闭付费与向量读取。授权原文查询继续工作。本文适用于本地迁移验证，新索引云端验证、生产切换和微信真机关停尚需独立验收。历史质量记录见[第五版隔离复验](../../openspec/changes/upgrade-recipe-knowledge/cloud-validation-v5.md)，其结果仅对应旧评测空间，不能作为新版放行凭据。
 
+## 菜谱有据回答
+
+二期只提供内部只读问答和隔离回放，用量与步骤从授权原文逐项取得。家庭向量同意不授予生成许可。正式对话仍由旧助手处理。见[本地复验步骤](../../openspec/changes/add-grounded-recipe-answers/runbook.md)与[验收范围](../../openspec/changes/add-grounded-recipe-answers/verification.md)。
+
 ## 小程序紧急关停与回退
 
 后台“功能开关”沿用 `PUT /admin/feature-switches/batch`（批量开关接口）。指定 `platform=mp`（小程序）时只切换 `ai.master.enabled.mp`（小程序总控），关停须填写原因。恢复仅解除总控，六个子项各自保留配置。通过 `GET /feature-switches`（用户开关状态）核对 `aiMaster`（总控）和六项有效值。未配置总控行时兼容原配置，读取失败时阻止智能调用。菜谱向量和新增授权还要求 `agent.chat.enabled.mp`（小程序助手）显式开启。开启总控不会授予家庭权限、启用付费或放行索引。
