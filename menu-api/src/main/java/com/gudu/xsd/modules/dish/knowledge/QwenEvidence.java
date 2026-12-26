@@ -27,7 +27,7 @@ final class QwenEvidence {
     record Reply(List<Integer> ids, int input, int output, boolean correctable) {}
     enum Issue { USAGE, ENVELOPE, CONTENT, STRUCTURE, RELATION, IDS, CONSISTENCY }
     record SemanticReply(String relation, List<Integer> ids, int input, int output, Issue issue) {}
-    private static SemanticReply invalid(Envelope envelope, Issue issue) {
+    static SemanticReply invalid(Envelope envelope, Issue issue) {
         return new SemanticReply(null, null, envelope.input(), envelope.output(), issue);
     }
 
@@ -131,9 +131,9 @@ final class QwenEvidence {
         } catch (Exception e) { return invalid(envelope, Issue.CONTENT); }
     }
 
-    private record Envelope(String content, int input, int output, boolean knownUsage, boolean valid) {}
+    record Envelope(String content, int input, int output, boolean knownUsage, boolean valid) {}
 
-    private static Envelope envelope(int status, String response) {
+    static Envelope envelope(int status, String response) {
         Envelope unknown = new Envelope(null, -1, -1, false, false);
         if (status != 200 || response == null || response.length() > 65536) return unknown;
         try {
