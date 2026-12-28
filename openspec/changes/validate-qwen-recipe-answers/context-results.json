@@ -1,0 +1,44 @@
+{
+  "samples": "3906eab47580fc7bcbb725f1f10c80c6bf1a579cc334db1058acad1d9d1b4553",
+  "original": "01c41619c4fc9d41496dd232bfe1981cf1f85761677cde4cf447fff06fb14101",
+  "integrated": "4655a8cddafd7e57d7af58cfcfae2b9b5bffc78cf47c00adbff99c980bfc720f",
+  "context": "b2b36ed4890c7fa6a17a117665eacc993a517a0daf0c855ae51714789a432247",
+  "positives": [
+    "F01",
+    "F02",
+    "F03",
+    "F04",
+    "F05",
+    "F06",
+    "F07",
+    "F08",
+    "F09",
+    "F10",
+    "F11",
+    "F12",
+    "F13",
+    "F14",
+    "F15",
+    "F16"
+  ],
+  "before": [
+    "F01",
+    "F05",
+    "F09",
+    "F11",
+    "F13",
+    "F15"
+  ],
+  "after": [
+    "F01",
+    "F03",
+    "F05",
+    "F08",
+    "F09",
+    "F11",
+    "F13",
+    "F15"
+  ],
+  "lost": [],
+  "improved": true
+}

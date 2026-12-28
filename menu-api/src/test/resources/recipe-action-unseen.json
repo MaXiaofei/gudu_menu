@@ -1,0 +1,194 @@
+[
+  {
+    "id": "U01",
+    "action": "加盐",
+    "step": "汤煮开后往锅里加盐",
+    "supported": true
+  },
+  {
+    "id": "U02",
+    "action": "翻炒",
+    "step": "青椒下锅后翻炒至断生",
+    "supported": true
+  },
+  {
+    "id": "U03",
+    "action": "收汁",
+    "step": "沿锅边淋入少量水，煮开后收汁",
+    "supported": true
+  },
+  {
+    "id": "U04",
+    "action": "翻面",
+    "step": "饼底定型后将饼翻面",
+    "supported": true
+  },
+  {
+    "id": "U05",
+    "action": "蒸熟",
+    "step": "把南瓜放入蒸锅蒸熟",
+    "supported": true
+  },
+  {
+    "id": "U06",
+    "action": "切碎",
+    "step": "将洗净的香菜切碎备用",
+    "supported": true
+  },
+  {
+    "id": "U07",
+    "action": "搅匀",
+    "step": "用筷子把蛋液搅匀",
+    "supported": true
+  },
+  {
+    "id": "U08",
+    "action": "焯水",
+    "step": "水烧开后下入芥蓝焯水至颜色变亮",
+    "supported": true
+  },
+  {
+    "id": "U09",
+    "action": "加盐",
+    "step": "给粥加盐调味",
+    "supported": true
+  },
+  {
+    "id": "U10",
+    "action": "翻炒",
+    "step": "把洋葱翻炒出香味",
+    "supported": true
+  },
+  {
+    "id": "U11",
+    "action": "收汁",
+    "step": "开大火给肉末收汁",
+    "supported": true
+  },
+  {
+    "id": "U12",
+    "action": "翻面",
+    "step": "用锅铲将豆腐逐块翻面",
+    "supported": true
+  },
+  {
+    "id": "U13",
+    "action": "蒸熟",
+    "step": "把红薯蒸熟备用",
+    "supported": true
+  },
+  {
+    "id": "U14",
+    "action": "切碎",
+    "step": "把姜切碎",
+    "supported": true
+  },
+  {
+    "id": "U15",
+    "action": "搅匀",
+    "step": "用勺子把芝麻酱搅匀",
+    "supported": true
+  },
+  {
+    "id": "U16",
+    "action": "焯水",
+    "step": "给西兰花焯水备用",
+    "supported": true
+  },
+  {
+    "id": "U17",
+    "action": "加盐",
+    "step": "加盐之前先尝一口汤",
+    "supported": false
+  },
+  {
+    "id": "U18",
+    "action": "翻炒",
+    "step": "翻炒前把青菜沥干",
+    "supported": false
+  },
+  {
+    "id": "U19",
+    "action": "收汁",
+    "step": "如果汤汁太少就不收汁，直接盛出",
+    "supported": false
+  },
+  {
+    "id": "U20",
+    "action": "翻面",
+    "step": "豆腐不用翻面，直接出锅",
+    "supported": false
+  },
+  {
+    "id": "U21",
+    "action": "蒸熟",
+    "step": "南瓜已经蒸熟，这一步只需装盘",
+    "supported": false
+  },
+  {
+    "id": "U22",
+    "action": "切碎",
+    "step": "切碎香菜之前先洗净",
+    "supported": false
+  },
+  {
+    "id": "U23",
+    "action": "搅匀",
+    "step": "搅匀蛋液之前先磕入碗中",
+    "supported": false
+  },
+  {
+    "id": "U24",
+    "action": "焯水",
+    "step": "焯水后的菠菜挤去水分",
+    "supported": false
+  },
+  {
+    "id": "U25",
+    "action": "加盐",
+    "step": "不要加盐，改放少许糖",
+    "supported": false
+  },
+  {
+    "id": "U26",
+    "action": "翻炒",
+    "step": "洋葱切好后可以翻炒，也可以生吃",
+    "supported": false
+  },
+  {
+    "id": "U27",
+    "action": "收汁",
+    "step": "肉末收汁后才加入葱花",
+    "supported": false
+  },
+  {
+    "id": "U28",
+    "action": "翻面",
+    "step": "煎好豆腐的一面后无需翻面",
+    "supported": false
+  },
+  {
+    "id": "U29",
+    "action": "蒸熟",
+    "step": "如果红薯已蒸熟，就无需再蒸",
+    "supported": false
+  },
+  {
+    "id": "U30",
+    "action": "切碎",
+    "step": "把切碎的姜放进碗里",
+    "supported": false
+  },
+  {
+    "id": "U31",
+    "action": "搅匀",
+    "step": "蛋液搅匀后倒入热锅",
+    "supported": false
+  },
+  {
+    "id": "U32",
+    "action": "焯水",
+    "step": "西兰花无需焯水，直接凉拌",
+    "supported": false
+  }
+]

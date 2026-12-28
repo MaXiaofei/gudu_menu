@@ -8,6 +8,30 @@
 
 [食材与动作复核](recipe-ingredient-evidence.md)记录同义名称、指代和不同食材的拒答边界，并将模型原始选证与保护后的引用分开计分。
 
+### 重排与单次语义判断（仅本地模拟）
+
+多步动作题可在隔离演练中先做一次重排。排序和生成分开计费，任一阶段关停或失效均停止。分数只在当前请求内限制引用，不能替代语义判断。见[重排序验证记录](../../openspec/changes/validate-qwen-recipe-answers/rerank-validation.md)。未装配线上排序客户端，不复用旧版授权。
+
+精确查询直接引用原文。合成菜谱的单动作问题最多调用一次生成模型，由模型判断语义并选择步骤，服务端只展示通过校验的原文。合法编号仍可能指向无关步骤，[千问 3.8 快速版隔离验证](../../openspec/changes/validate-qwen-recipe-answers/flash38-validation.md#q31-独立验收与结论)通过时序和两组回归，独立组 7/8，仍未达到完整验收条件。见[验证记录](../../openspec/changes/validate-qwen-recipe-answers/semantic-validation.md)和[复验手册](../../openspec/changes/validate-qwen-recipe-answers/runbook.md)。
+
+[真实联合验收记录](../../openspec/changes/validate-qwen-recipe-answers/joint-validation.md)显示开发组在首题基线生成结算后中断，尚无完整的成对结果。模拟阈值不得用于生产。
+
+### 历史千问隔离试验（冻结）
+
+2026-12-22 [合成题实测](../../openspec/changes/validate-qwen-recipe-answers/cloud-validation.md)开发组 2/2、验收组 6/8。翻面时序和无依据拒答各错一题，未达到全对要求。保留本地规则，不启用云端选证。两批已执行完毕，保留隔离账本，不得补跑。
+
+后续[离线引用检查](../../openspec/changes/validate-qwen-recipe-answers/action-validation.md)已拦截上述两次误选。独立抽查 16 条，误放 0 条，漏掉 5 条有效依据。引用过滤只用于隔离评测，不能据此解除上线限制。
+
+[漏答复核](../../openspec/changes/validate-qwen-recipe-answers/recall-validation.md)已恢复这 5 条原文，但最后 24 条新样本全部被拒。该轮独立验收失败。
+
+[动作定位复验](../../openspec/changes/validate-qwen-recipe-answers/context-validation.md)保留首次 32 条全部拒答的记录。返工后另测 32 条，正确判断从 22 条提高到 24 条，误放 0 条，仍漏答 8 条。仅限离线评测，不接入正式服务。
+
+[多分句复验](../../openspec/changes/validate-qwen-recipe-answers/phrasing-validation.md)在上轮题目上恢复 5 条，最终独立题两版均为 19/32，未通过。
+
+[最新分句与连续操作复验](../../openspec/changes/validate-qwen-recipe-answers/chain-validation.md)未通过，第九轮独立题全部拒答，仍不接入正式服务。
+
+使用[隔离命令](../../openspec/changes/validate-qwen-recipe-answers/runbook.md)复查本地规则和合成步骤的证据选择。默认只预检。原 29 题与新增的 10 道对照题独立判定，详见[本地结果](../../openspec/changes/validate-qwen-recipe-answers/verification.md)。[第 106 号脚本](../sql/V106__recipe_answer_attempt.sql)在隔离库增加运行和尝试明细，输入与输出分别记价。生成预留与向量预留在同一账本时共用月限额。本次不迁移生产库。
+
 ## 小程序紧急关停与回退
 
 后台“功能开关”沿用 `PUT /admin/feature-switches/batch`（批量开关接口）。指定 `platform=mp`（小程序）时只切换 `ai.master.enabled.mp`（小程序总控），关停须填写原因。恢复仅解除总控，六个子项各自保留配置。通过 `GET /feature-switches`（用户开关状态）核对 `aiMaster`（总控）和六项有效值。未配置总控行时兼容原配置，读取失败时阻止智能调用。菜谱向量和新增授权还要求 `agent.chat.enabled.mp`（小程序助手）显式开启。开启总控不会授予家庭权限、启用付费或放行索引。

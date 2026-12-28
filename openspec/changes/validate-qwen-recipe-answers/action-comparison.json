@@ -1,0 +1,62 @@
+[
+  {
+    "resource": "recipe-action-unseen.json",
+    "sampleSha256": "9fc0644cf9ce99eb90d2f4956924fe17f85d94245aa3fa5272772baac6a367a6",
+    "beforeCodeSha256": "e16756b70678c53c54e340421f1d8cf7050a469c21ddf49b48ba0f63c0e0e1f8",
+    "afterCodeSha256": "cd66bd5be3e94743abe005f55600f74605d381b2fd0bb8a2662fdc81cb2c5e5d",
+    "total": 32,
+    "supported": [
+      "U01",
+      "U02",
+      "U03",
+      "U04",
+      "U05",
+      "U06",
+      "U07",
+      "U08",
+      "U09",
+      "U10",
+      "U11",
+      "U12",
+      "U13",
+      "U14",
+      "U15",
+      "U16"
+    ],
+    "beforeCitations": [
+      "U01",
+      "U05",
+      "U07",
+      "U14"
+    ],
+    "afterCitations": [
+      "U01",
+      "U05",
+      "U07",
+      "U14"
+    ]
+  },
+  {
+    "resource": "recipe-action-transfer.json",
+    "sampleSha256": "68c94b9057cc53da1f02365fbfe79509d95786809212a981e454d62bd0f0cedf",
+    "beforeCodeSha256": "e16756b70678c53c54e340421f1d8cf7050a469c21ddf49b48ba0f63c0e0e1f8",
+    "afterCodeSha256": "01c41619c4fc9d41496dd232bfe1981cf1f85761677cde4cf447fff06fb14101",
+    "total": 24,
+    "supported": [
+      "V01",
+      "V02",
+      "V03",
+      "V04",
+      "V05",
+      "V06",
+      "V07",
+      "V08",
+      "V09",
+      "V10",
+      "V11",
+      "V12"
+    ],
+    "beforeCitations": [],
+    "afterCitations": []
+  }
+]

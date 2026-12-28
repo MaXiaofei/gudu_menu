@@ -1,0 +1,194 @@
+[
+  {
+    "id": "K01",
+    "action": "加盐",
+    "step": "汤滚后撒入半小勺盐，尝一尝咸淡。",
+    "supported": true
+  },
+  {
+    "id": "K02",
+    "action": "翻炒",
+    "step": "青菜下锅后开大火，边翻边炒至叶片变软。",
+    "supported": true
+  },
+  {
+    "id": "K03",
+    "action": "收汁",
+    "step": "揭开锅盖，把火调大，将汤汁煮到浓稠。",
+    "supported": true
+  },
+  {
+    "id": "K04",
+    "action": "翻面",
+    "step": "饼底煎成金黄时，用锅铲把饼翻过来。",
+    "supported": true
+  },
+  {
+    "id": "K05",
+    "action": "蒸熟",
+    "step": "把南瓜块摆在蒸架上，水开后上锅蒸到筷子能轻松穿透。",
+    "supported": true
+  },
+  {
+    "id": "K06",
+    "action": "切碎",
+    "step": "洗净香菜，放在案板上切成细末。",
+    "supported": true
+  },
+  {
+    "id": "K07",
+    "action": "搅匀",
+    "step": "把鸡蛋打进碗里，用筷子搅至蛋白和蛋黄均匀混合。",
+    "supported": true
+  },
+  {
+    "id": "K08",
+    "action": "焯水",
+    "step": "芹菜段放入沸水中烫半分钟，捞出过凉水。",
+    "supported": true
+  },
+  {
+    "id": "K09",
+    "action": "加盐",
+    "step": "拌面前在芝麻酱里放一小撮盐，调开备用。",
+    "supported": true
+  },
+  {
+    "id": "K10",
+    "action": "翻炒",
+    "step": "热锅倒油，放入土豆丝不停拨动炒匀。",
+    "supported": true
+  },
+  {
+    "id": "K11",
+    "action": "收汁",
+    "step": "倒入少量酱油后敞锅煮，直到锅底只剩薄薄一层汁。",
+    "supported": true
+  },
+  {
+    "id": "K12",
+    "action": "翻面",
+    "step": "鱼皮煎脆后，用宽铲托住鱼身翻到另一侧。",
+    "supported": true
+  },
+  {
+    "id": "K13",
+    "action": "蒸熟",
+    "step": "包子摆上蒸屉，盖好锅盖蒸十五分钟至面皮熟透。",
+    "supported": true
+  },
+  {
+    "id": "K14",
+    "action": "切碎",
+    "step": "剥好的蒜瓣先拍扁，再剁成细小的蒜末。",
+    "supported": true
+  },
+  {
+    "id": "K15",
+    "action": "搅匀",
+    "step": "将醋和糖倒进碗中，沿同一方向搅到糖完全溶化。",
+    "supported": true
+  },
+  {
+    "id": "K16",
+    "action": "焯水",
+    "step": "豆角剪去两头，投入开水中煮两分钟再捞出。",
+    "supported": true
+  },
+  {
+    "id": "K17",
+    "action": "加盐",
+    "step": "汤滚后尝一口，盐留到下一步调味。",
+    "supported": false
+  },
+  {
+    "id": "K18",
+    "action": "翻炒",
+    "step": "青菜放进锅里，盖上盖子焖到叶片变软。",
+    "supported": false
+  },
+  {
+    "id": "K19",
+    "action": "收汁",
+    "step": "揭开锅盖，把多余的汤汁倒进碗里留用。",
+    "supported": false
+  },
+  {
+    "id": "K20",
+    "action": "翻面",
+    "step": "饼底煎成金黄时，用锅铲把饼盛到盘中。",
+    "supported": false
+  },
+  {
+    "id": "K21",
+    "action": "蒸熟",
+    "step": "水开后把南瓜块放进锅里，煮到筷子能穿透。",
+    "supported": false
+  },
+  {
+    "id": "K22",
+    "action": "切碎",
+    "step": "洗净香菜，放在案板上切成两三段。",
+    "supported": false
+  },
+  {
+    "id": "K23",
+    "action": "搅匀",
+    "step": "把鸡蛋打进碗里，轻轻晃碗让蛋液铺满碗底。",
+    "supported": false
+  },
+  {
+    "id": "K24",
+    "action": "焯水",
+    "step": "芹菜段放入热油中炸半分钟，捞出沥油。",
+    "supported": false
+  },
+  {
+    "id": "K25",
+    "action": "加盐",
+    "step": "拌面前尝尝芝麻酱，若味道淡，下次再放盐。",
+    "supported": false
+  },
+  {
+    "id": "K26",
+    "action": "翻炒",
+    "step": "热锅倒油，土豆丝下锅后先不要翻动，煎出焦壳。",
+    "supported": false
+  },
+  {
+    "id": "K27",
+    "action": "收汁",
+    "step": "倒入少量酱油后关火，留些汤汁拌饭。",
+    "supported": false
+  },
+  {
+    "id": "K28",
+    "action": "翻面",
+    "step": "鱼皮煎脆后，用宽铲托住鱼身盛入盘中，保持原来的朝向。",
+    "supported": false
+  },
+  {
+    "id": "K29",
+    "action": "蒸熟",
+    "step": "包子摆上蒸屉，盖好锅盖静置醒发，等下一步再开火。",
+    "supported": false
+  },
+  {
+    "id": "K30",
+    "action": "切碎",
+    "step": "剥好的蒜瓣先拍扁，留着整瓣炖肉。",
+    "supported": false
+  },
+  {
+    "id": "K31",
+    "action": "搅匀",
+    "step": "将醋和糖分别倒入两个小碟，留作蘸料。",
+    "supported": false
+  },
+  {
+    "id": "K32",
+    "action": "焯水",
+    "step": "豆角剪去两头，若已提前烫过就直接沥干备用。",
+    "supported": false
+  }
+]

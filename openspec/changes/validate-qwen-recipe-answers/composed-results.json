@@ -1,0 +1,108 @@
+{
+  "baseline": {
+    "QwenActionEvidence.java": "e5c349555ac96c5f3c5fe77ec98f6c6c40301061e284e5d136741fbd9e4b85e3",
+    "RecipeActionContext.java": "3cc2379409f6d3d9923de0356a26ac7418b7e376778e44311327d1a78fa34f68",
+    "RecipeActionClauses.java": "a4fe31962ceb0a720417aae5005412f23c7578756495294d371da0201f9c7f5e"
+  },
+  "current": {
+    "QwenActionEvidence.java": "6e38c339ae6048b584fdadcaae2d0cb5f41a38f8242ccd69c43f51e6d6642875",
+    "RecipeActionContext.java": "981040f065fe20acb373af191b48a1e38bca13325c9c62c7d8382710e59f57bb",
+    "RecipeActionClauses.java": "c13ea0e73f0462a678ec2548b9d7a8455b10bdddc29f647a49113b90432f8051"
+  },
+  "regression": {
+    "digest": "0616f517fc8bf13599908aaa2ddeae29a6e4976a60cf5d36d10e84e52c039adb",
+    "before": [
+      "X01",
+      "X02",
+      "X03",
+      "X06",
+      "X08",
+      "X13"
+    ],
+    "after": [
+      "X01",
+      "X02",
+      "X03",
+      "X04",
+      "X05",
+      "X06",
+      "X07",
+      "X08",
+      "X09",
+      "X10",
+      "X12",
+      "X13",
+      "X14",
+      "X15",
+      "X16"
+    ],
+    "missed": [
+      "X11"
+    ],
+    "unsupported": [],
+    "lost": [],
+    "passed": true
+  },
+  "diagnostic": {
+    "digest": "3c3cf98ad6eeb253107043e596555431489b6421cdf6ddb4ed31d4b63b7ca5f2",
+    "before": [
+      "T701",
+      "T704",
+      "T705",
+      "T706",
+      "T707",
+      "T708",
+      "T709",
+      "T714"
+    ],
+    "after": [
+      "T701",
+      "T704",
+      "T705",
+      "T706",
+      "T707",
+      "T708",
+      "T709",
+      "T714"
+    ],
+    "missed": [
+      "T702",
+      "T703",
+      "T710",
+      "T711",
+      "T712",
+      "T713",
+      "T715",
+      "T716"
+    ],
+    "unsupported": [],
+    "lost": [],
+    "passed": false
+  },
+  "independent": {
+    "digest": "8268b177e1b374602504ceb8e19dc762282acaac10edb050f396694826e7da66",
+    "before": [],
+    "after": [],
+    "missed": [
+      "Y01",
+      "Y02",
+      "Y03",
+      "Y04",
+      "Y05",
+      "Y06",
+      "Y07",
+      "Y08",
+      "Y09",
+      "Y10",
+      "Y11",
+      "Y12",
+      "Y13",
+      "Y14",
+      "Y15",
+      "Y16"
+    ],
+    "unsupported": [],
+    "lost": [],
+    "passed": false
+  }
+}

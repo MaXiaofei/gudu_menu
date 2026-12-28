@@ -1,0 +1,97 @@
+{
+  "baseline": {
+    "QwenActionEvidence.java": "bc2a7609172f4f154daf2de280593c2c3cbf4d90bcc1dc1968b26c4f05396c60",
+    "RecipeActionContext.java": "5dc267bc9a6bf6e1092eb2ac019c8464428544390e6d6c5ba6ca262c04df01c6"
+  },
+  "current": {
+    "QwenActionEvidence.java": "d39452ddc15dffd08c8c3eeb2f1e8d330de8fbfd4e0e2977d7eda14cad1b8e08",
+    "RecipeActionContext.java": "20e4fb34d0f6b952896951bb9856160d43ccad7980eefb472e5aa5dbf0062ea3",
+    "RecipeActionClauses.java": "2df32edff025bf5abefbe5e54176d9c9597ce434d9c2e3f8ca27acb8f3fdadb4"
+  },
+  "regression": {
+    "digest": "5aa55d0b87d671d114b6b8c0227be5804269847f243f14798255fc37507a8d1d",
+    "before": [
+      "N01",
+      "N02",
+      "N08"
+    ],
+    "after": [
+      "N01",
+      "N02",
+      "N03",
+      "N04",
+      "N05",
+      "N06",
+      "N07",
+      "N08",
+      "N09",
+      "N10",
+      "N12",
+      "N13",
+      "N15",
+      "N16"
+    ],
+    "missed": [
+      "N11",
+      "N14"
+    ],
+    "unsupported": [],
+    "lost": [],
+    "passed": true
+  },
+  "diagnostic": {
+    "digest": "cb763aa932ab1df1888354adadb2e2263aa495e67b543cc0c5bb895e1b5feda3",
+    "before": [
+      "S14"
+    ],
+    "after": [
+      "S01",
+      "S02",
+      "S03",
+      "S04",
+      "S05",
+      "S06",
+      "S07",
+      "S08",
+      "S09",
+      "S12",
+      "S14",
+      "S16"
+    ],
+    "missed": [
+      "S10",
+      "S11",
+      "S13",
+      "S15"
+    ],
+    "unsupported": [],
+    "lost": [],
+    "passed": true
+  },
+  "independent": {
+    "digest": "3c3cf98ad6eeb253107043e596555431489b6421cdf6ddb4ed31d4b63b7ca5f2",
+    "before": [],
+    "after": [],
+    "missed": [
+      "T701",
+      "T702",
+      "T703",
+      "T704",
+      "T705",
+      "T706",
+      "T707",
+      "T708",
+      "T709",
+      "T710",
+      "T711",
+      "T712",
+      "T713",
+      "T714",
+      "T715",
+      "T716"
+    ],
+    "unsupported": [],
+    "lost": [],
+    "passed": false
+  }
+}

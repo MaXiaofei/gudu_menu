@@ -1,0 +1,194 @@
+[
+  {
+    "id": "F01",
+    "action": "加盐",
+    "step": "往汤里加盐。",
+    "supported": true
+  },
+  {
+    "id": "F02",
+    "action": "加盐",
+    "step": "尝过汤汁后，把少许食盐撒进锅里。",
+    "supported": true
+  },
+  {
+    "id": "F03",
+    "action": "翻炒",
+    "step": "下入青椒，翻炒半分钟。",
+    "supported": true
+  },
+  {
+    "id": "F04",
+    "action": "翻炒",
+    "step": "用锅铲不停地拨动锅里的豆芽，让上下受热均匀。",
+    "supported": true
+  },
+  {
+    "id": "F05",
+    "action": "收汁",
+    "step": "开大火收汁。",
+    "supported": true
+  },
+  {
+    "id": "F06",
+    "action": "收汁",
+    "step": "让锅里的酱汁继续沸腾，直到汤汁明显变少。",
+    "supported": true
+  },
+  {
+    "id": "F07",
+    "action": "翻面",
+    "step": "煎两分钟后给豆腐翻面。",
+    "supported": true
+  },
+  {
+    "id": "F08",
+    "action": "翻面",
+    "step": "饼底变黄时，用铲子把饼翻过来。",
+    "supported": true
+  },
+  {
+    "id": "F09",
+    "action": "蒸熟",
+    "step": "水开后把南瓜蒸熟。",
+    "supported": true
+  },
+  {
+    "id": "F10",
+    "action": "蒸熟",
+    "step": "盖好锅盖，隔水蒸到土豆内部也熟透。",
+    "supported": true
+  },
+  {
+    "id": "F11",
+    "action": "切碎",
+    "step": "将香菜切碎。",
+    "supported": true
+  },
+  {
+    "id": "F12",
+    "action": "切碎",
+    "step": "用刀把泡好的木耳剁成小碎粒。",
+    "supported": true
+  },
+  {
+    "id": "F13",
+    "action": "搅匀",
+    "step": "加入清水，搅匀。",
+    "supported": true
+  },
+  {
+    "id": "F14",
+    "action": "搅匀",
+    "step": "用筷子把碗里的蛋液打到颜色均一。",
+    "supported": true
+  },
+  {
+    "id": "F15",
+    "action": "焯水",
+    "step": "先给菠菜焯水。",
+    "supported": true
+  },
+  {
+    "id": "F16",
+    "action": "焯水",
+    "step": "把西兰花放进沸水里烫一分钟，再捞出。",
+    "supported": true
+  },
+  {
+    "id": "F17",
+    "action": "加盐",
+    "step": "汤里已经有咸味，不用加盐。",
+    "supported": false
+  },
+  {
+    "id": "F18",
+    "action": "加盐",
+    "step": "加盐或加一点酱油，任选其一调味。",
+    "supported": false
+  },
+  {
+    "id": "F19",
+    "action": "翻炒",
+    "step": "盖上锅盖焖熟豆角。",
+    "supported": false
+  },
+  {
+    "id": "F20",
+    "action": "翻炒",
+    "step": "准备翻炒前，先把盘子摆好。",
+    "supported": false
+  },
+  {
+    "id": "F21",
+    "action": "收汁",
+    "step": "汤留着拌饭，不要收汁。",
+    "supported": false
+  },
+  {
+    "id": "F22",
+    "action": "收汁",
+    "step": "把炖好的肉盛进碗里。",
+    "supported": false
+  },
+  {
+    "id": "F23",
+    "action": "翻面",
+    "step": "这次只煎一面，无须翻面。",
+    "supported": false
+  },
+  {
+    "id": "F24",
+    "action": "翻面",
+    "step": "把煎好的饼放到盘子里。",
+    "supported": false
+  },
+  {
+    "id": "F25",
+    "action": "蒸熟",
+    "step": "南瓜可以蒸熟，也可以直接煮熟。",
+    "supported": false
+  },
+  {
+    "id": "F26",
+    "action": "蒸熟",
+    "step": "将土豆放进烤箱烤至内部软透。",
+    "supported": false
+  },
+  {
+    "id": "F27",
+    "action": "切碎",
+    "step": "葱可以切碎，也可以切成细丝。",
+    "supported": false
+  },
+  {
+    "id": "F28",
+    "action": "切碎",
+    "step": "把黄瓜切成薄片。",
+    "supported": false
+  },
+  {
+    "id": "F29",
+    "action": "搅匀",
+    "step": "蛋液先不要搅匀，保留蛋黄和蛋白的纹路。",
+    "supported": false
+  },
+  {
+    "id": "F30",
+    "action": "搅匀",
+    "step": "把调好的酱倒在面条旁边。",
+    "supported": false
+  },
+  {
+    "id": "F31",
+    "action": "焯水",
+    "step": "西兰花也可以不焯水，直接蒸。",
+    "supported": false
+  },
+  {
+    "id": "F32",
+    "action": "焯水",
+    "step": "将白菜放入蒸锅蒸五分钟。",
+    "supported": false
+  }
+]

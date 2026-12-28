@@ -1,0 +1,146 @@
+[
+  {
+    "id": "B01",
+    "action": "翻面",
+    "step": "饼底变金黄后，将饼翻面。",
+    "supported": true
+  },
+  {
+    "id": "B02",
+    "action": "焙烤",
+    "step": "把面坯放入烤箱焙烤。",
+    "supported": true
+  },
+  {
+    "id": "B03",
+    "action": "切丝",
+    "step": "将胡萝卜切丝。",
+    "supported": true
+  },
+  {
+    "id": "B04",
+    "action": "搅匀",
+    "step": "把碗里的蛋液搅匀。",
+    "supported": true
+  },
+  {
+    "id": "B05",
+    "action": "加盐",
+    "step": "汤煮开后加入少许盐。",
+    "supported": true
+  },
+  {
+    "id": "B06",
+    "action": "蒸熟",
+    "step": "将南瓜蒸熟。",
+    "supported": true
+  },
+  {
+    "id": "B07",
+    "action": "沥干",
+    "step": "焯水后捞出豆芽，沥干水分。",
+    "supported": true
+  },
+  {
+    "id": "B08",
+    "action": "收汁",
+    "step": "开大火将汤汁收浓。",
+    "supported": true
+  },
+  {
+    "id": "B09",
+    "action": "冷藏",
+    "step": "把拌好的凉菜放入冰箱冷藏。",
+    "supported": true
+  },
+  {
+    "id": "B10",
+    "action": "翻炒",
+    "step": "下锅后翻炒青椒。",
+    "supported": true
+  },
+  {
+    "id": "B11",
+    "action": "倒油",
+    "step": "往锅里倒入食用油。",
+    "supported": true
+  },
+  {
+    "id": "B12",
+    "action": "揉面",
+    "step": "将面团揉至表面光滑。",
+    "supported": true
+  },
+  {
+    "id": "B13",
+    "action": "翻面",
+    "step": "翻面前先准备锅盖。",
+    "supported": false
+  },
+  {
+    "id": "B14",
+    "action": "焙烤",
+    "step": "焙烤约需二十分钟。",
+    "supported": false
+  },
+  {
+    "id": "B15",
+    "action": "切丝",
+    "step": "不要把黄瓜切丝。",
+    "supported": false
+  },
+  {
+    "id": "B16",
+    "action": "搅匀",
+    "step": "准备一双搅匀蛋液用的筷子。",
+    "supported": false
+  },
+  {
+    "id": "B17",
+    "action": "加盐",
+    "step": "如果汤太淡，可以加盐。",
+    "supported": false
+  },
+  {
+    "id": "B18",
+    "action": "蒸熟",
+    "step": "蒸熟之前先检查水位。",
+    "supported": false
+  },
+  {
+    "id": "B19",
+    "action": "沥干",
+    "step": "将豆芽浸在清水里。",
+    "supported": false
+  },
+  {
+    "id": "B20",
+    "action": "收汁",
+    "step": "把汤汁倒进碗里。",
+    "supported": false
+  },
+  {
+    "id": "B21",
+    "action": "冷藏",
+    "step": "冷藏室旁放着保鲜盒。",
+    "supported": false
+  },
+  {
+    "id": "B22",
+    "action": "翻炒",
+    "step": "炒菜时不要翻炒豆腐。",
+    "supported": false
+  },
+  {
+    "id": "B23",
+    "action": "倒油",
+    "step": "倒油后再开火。",
+    "supported": false
+  },
+  {
+    "id": "B24",
+    "action": "揉面",
+    "step": "揉面用的盆放在桌上。",
+    "supported": false
+  }
+]

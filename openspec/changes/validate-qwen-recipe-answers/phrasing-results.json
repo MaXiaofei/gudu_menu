@@ -1,0 +1,132 @@
+{
+  "baseline": "4655a8cddafd7e57d7af58cfcfae2b9b5bffc78cf47c00adbff99c980bfc720f",
+  "baselineContext": "b2b36ed4890c7fa6a17a117665eacc993a517a0daf0c855ae51714789a432247",
+  "firstHashes": [
+    "2424d7520f4fe58d8ac928df9decee053ea453f561e665b9472b9d18c12f8121",
+    "e8a741f296fe15b713397e4099c94c2ea89ebcb8fe819d2de00eaa9712ac1e7d"
+  ],
+  "finalHashes": [
+    "bc2a7609172f4f154daf2de280593c2c3cbf4d90bcc1dc1968b26c4f05396c60",
+    "5dc267bc9a6bf6e1092eb2ac019c8464428544390e6d6c5ba6ca262c04df01c6"
+  ],
+  "previous": {
+    "sample": "3906eab47580fc7bcbb725f1f10c80c6bf1a579cc334db1058acad1d9d1b4553",
+    "before": [
+      "F01",
+      "F03",
+      "F05",
+      "F08",
+      "F09",
+      "F11",
+      "F13",
+      "F15"
+    ],
+    "after": [
+      "F01",
+      "F02",
+      "F03",
+      "F05",
+      "F07",
+      "F08",
+      "F09",
+      "F10",
+      "F11",
+      "F12",
+      "F13",
+      "F15",
+      "F16"
+    ],
+    "missed": [
+      "F04",
+      "F06",
+      "F14"
+    ],
+    "unsupported": [],
+    "lost": [],
+    "improved": true
+  },
+  "first": {
+    "sample": "52739473e860ed044260a39d63e130f24f9d71dad8db8ee0cd43c8b2ef81892b",
+    "before": [],
+    "after": [],
+    "missed": [
+      "D01",
+      "D02",
+      "D03",
+      "D04",
+      "D05",
+      "D06",
+      "D07",
+      "D08",
+      "D09",
+      "D10",
+      "D11",
+      "D12",
+      "D13",
+      "D14",
+      "D15",
+      "D16"
+    ],
+    "unsupported": [],
+    "lost": [],
+    "improved": false
+  },
+  "retest": {
+    "sample": "52739473e860ed044260a39d63e130f24f9d71dad8db8ee0cd43c8b2ef81892b",
+    "before": [],
+    "after": [
+      "D01",
+      "D02",
+      "D03",
+      "D04",
+      "D05",
+      "D06",
+      "D07",
+      "D08",
+      "D14",
+      "D16"
+    ],
+    "missed": [
+      "D09",
+      "D10",
+      "D11",
+      "D12",
+      "D13",
+      "D15"
+    ],
+    "unsupported": [],
+    "lost": [],
+    "improved": true
+  },
+  "independent": {
+    "sample": "5aa55d0b87d671d114b6b8c0227be5804269847f243f14798255fc37507a8d1d",
+    "before": [
+      "N01",
+      "N02",
+      "N08"
+    ],
+    "after": [
+      "N01",
+      "N02",
+      "N08"
+    ],
+    "missed": [
+      "N03",
+      "N04",
+      "N05",
+      "N06",
+      "N07",
+      "N09",
+      "N10",
+      "N11",
+      "N12",
+      "N13",
+      "N14",
+      "N15",
+      "N16"
+    ],
+    "unsupported": [],
+    "lost": [],
+    "improved": false
+  }
+}

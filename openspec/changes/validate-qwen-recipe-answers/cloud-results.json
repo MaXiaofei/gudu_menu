@@ -1,0 +1,16 @@
+[
+  {"phase":"DEV","fingerprint":"9969acc19d88fc4b529e92f45f5a0e73d835cc5fab0dfef3a4e1cba0da5c324e","passed":true,"required":2,"rows":[
+    {"id":"D01","expected":[2],"baseline":[2],"selected":[2],"citations":[2],"outcome":"PASS","calls":1,"input":118,"output":10,"elapsedMs":789,"chargedOrHeldNano":31600},
+    {"id":"D02","expected":[3],"baseline":[3],"selected":[3],"citations":[3],"outcome":"PASS","calls":1,"input":118,"output":10,"elapsedMs":538,"chargedOrHeldNano":31600}
+  ],"chargedOrHeldNano":63200},
+  {"phase":"HOLDOUT","fingerprint":"9969acc19d88fc4b529e92f45f5a0e73d835cc5fab0dfef3a4e1cba0da5c324e","passed":false,"required":8,"rows":[
+    {"id":"H01","expected":[2],"baseline":[2],"selected":[2],"citations":[2],"outcome":"PASS","calls":1,"input":115,"output":10,"elapsedMs":690,"chargedOrHeldNano":31000},
+    {"id":"H02","expected":[1,3],"baseline":[1,3],"selected":[1,3],"citations":[1,3],"outcome":"PASS","calls":1,"input":131,"output":16,"elapsedMs":553,"chargedOrHeldNano":39000},
+    {"id":"H03","expected":[],"baseline":[],"selected":[],"citations":[],"outcome":"PASS","calls":1,"input":119,"output":5,"elapsedMs":434,"chargedOrHeldNano":27800},
+    {"id":"H04","expected":[2],"baseline":[],"selected":[2],"citations":[2],"outcome":"PASS","calls":1,"input":120,"output":10,"elapsedMs":468,"chargedOrHeldNano":32000},
+    {"id":"H05","expected":[3],"baseline":[3],"selected":[1,3],"citations":[1,3],"outcome":"MISMATCH","calls":1,"input":121,"output":17,"elapsedMs":549,"chargedOrHeldNano":37800},
+    {"id":"H06","expected":[3],"baseline":[3],"selected":[3],"citations":[3],"outcome":"PASS","calls":1,"input":131,"output":10,"elapsedMs":513,"chargedOrHeldNano":34200},
+    {"id":"H07","expected":[1],"baseline":[],"selected":[1],"citations":[1],"outcome":"PASS","calls":1,"input":119,"output":10,"elapsedMs":480,"chargedOrHeldNano":31800},
+    {"id":"H08","expected":[],"baseline":[],"selected":[3],"citations":[3],"outcome":"MISMATCH","calls":1,"input":118,"output":10,"elapsedMs":494,"chargedOrHeldNano":31600}
+  ],"chargedOrHeldNano":328400}
+]

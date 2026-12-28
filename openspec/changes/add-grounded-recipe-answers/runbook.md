@@ -1,5 +1,7 @@
 # 二期有据回答的本地复验
 
+本页保留原有 29 题基线及纠正机制的测试口径。新增的[单次语义判断](../validate-qwen-recipe-answers/semantic-validation.md)独立验证，失败即停止，不调用模型纠正。已完成[千问 3.8 快速版隔离实测](../validate-qwen-recipe-answers/flash38-validation.md#q31-独立验收与结论)，独立组 7/8，未接入正式问答。
+
 二期只提供[后端内部问答](../../../menu-api/src/main/java/com/gudu/xsd/modules/dish/knowledge/RecipeAnswers.java)。旧助手继续处理原有请求。应用入口没有增加新路由，正式代码没有装配选择器。测试所需的合成菜谱、选择器和模拟计量仅在测试目录内。
 
 ## 如何复验

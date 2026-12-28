@@ -1,0 +1,18 @@
+[
+  {"id":"C01","action":"加盐","step":"关火前撒入少许盐。","supported":true},
+  {"id":"C02","action":"翻炒","step":"大火翻炒锅里的豆芽。","supported":true},
+  {"id":"C03","action":"收汁","step":"转小火收汁至汤汁浓稠。","supported":true},
+  {"id":"C04","action":"翻面","step":"底面煎黄后给豆腐翻面。","supported":true},
+  {"id":"C05","action":"蒸熟","step":"水开后将南瓜蒸熟。","supported":true},
+  {"id":"C06","action":"切碎","step":"将洗净的香菜切碎。","supported":true},
+  {"id":"C07","action":"搅匀","step":"将面粉和清水搅匀。","supported":true},
+  {"id":"C08","action":"焯水","step":"将菠菜放入沸水中焯水。","supported":true},
+  {"id":"C09","action":"加盐","step":"此时不要加盐。","supported":false},
+  {"id":"C10","action":"翻炒","step":"翻炒前先备好葱姜。","supported":false},
+  {"id":"C11","action":"收汁","step":"若要收汁，可提前备好淀粉。","supported":false},
+  {"id":"C12","action":"翻面","step":"翻面前查看底面是否上色。","supported":false},
+  {"id":"C13","action":"蒸熟","step":"准备蒸锅和蒸架。","supported":false},
+  {"id":"C14","action":"切碎","step":"将香菜切成大段。","supported":false},
+  {"id":"C15","action":"搅匀","step":"用筷子轻轻划开蛋黄。","supported":false},
+  {"id":"C16","action":"焯水","step":"将菠菜放入凉水中浸泡。","supported":false}
+]

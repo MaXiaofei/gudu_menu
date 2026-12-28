@@ -1,0 +1,194 @@
+[
+  {
+    "id": "X01",
+    "action": "加盐",
+    "step": "汤开后往锅里加盐调味。",
+    "supported": true
+  },
+  {
+    "id": "X02",
+    "action": "翻炒",
+    "step": "热锅放油，下入青椒翻炒至断生。",
+    "supported": true
+  },
+  {
+    "id": "X03",
+    "action": "收汁",
+    "step": "开大火收汁，继续煮到锅中汤汁变少。",
+    "supported": true
+  },
+  {
+    "id": "X04",
+    "action": "翻面",
+    "step": "锅贴底部煎出焦脆色后，把锅贴转到另一侧继续煎透。",
+    "supported": true
+  },
+  {
+    "id": "X05",
+    "action": "蒸熟",
+    "step": "南瓜块放进蒸锅，隔水蒸至软糯熟透。",
+    "supported": true
+  },
+  {
+    "id": "X06",
+    "action": "切碎",
+    "step": "把洗净的香菜切碎，留作最后点缀。",
+    "supported": true
+  },
+  {
+    "id": "X07",
+    "action": "搅匀",
+    "step": "往酱汁里添少许温水，用勺子搅至颜色和质地均匀。",
+    "supported": true
+  },
+  {
+    "id": "X08",
+    "action": "焯水",
+    "step": "菠菜放入沸水中焯半分钟，捞出沥干。",
+    "supported": true
+  },
+  {
+    "id": "X09",
+    "action": "加盐",
+    "step": "撒入一小撮食盐，轻轻拌匀后尝一下咸淡。",
+    "supported": true
+  },
+  {
+    "id": "X10",
+    "action": "翻炒",
+    "step": "锅热倒油后，把肉丝来回拨炒至变色熟透。",
+    "supported": true
+  },
+  {
+    "id": "X11",
+    "action": "收汁",
+    "step": "小火煨煮一会儿，让多余水分蒸发、酱汁变浓。",
+    "supported": true
+  },
+  {
+    "id": "X12",
+    "action": "翻面",
+    "step": "用铲子把豆腐翻到另一面，煎至两面金黄。",
+    "supported": true
+  },
+  {
+    "id": "X13",
+    "action": "蒸熟",
+    "step": "盖好锅盖，将鱼隔水蒸十分钟至肉质熟透。",
+    "supported": true
+  },
+  {
+    "id": "X14",
+    "action": "切碎",
+    "step": "姜块剁成细末，再放入热油锅中炒香。",
+    "supported": true
+  },
+  {
+    "id": "X15",
+    "action": "搅匀",
+    "step": "用筷子把蛋液打匀，随后倒入锅中摊开。",
+    "supported": true
+  },
+  {
+    "id": "X16",
+    "action": "焯水",
+    "step": "西兰花在滚水里汆烫片刻，捞起后过凉沥水。",
+    "supported": true
+  },
+  {
+    "id": "X17",
+    "action": "加盐",
+    "step": "盐罐放在灶台边备用，先不往锅里加盐。",
+    "supported": false
+  },
+  {
+    "id": "X18",
+    "action": "翻炒",
+    "step": "锅中放入豆角后盖上锅盖，焖到颜色变深即可。",
+    "supported": false
+  },
+  {
+    "id": "X19",
+    "action": "收汁",
+    "step": "汤汁变少时马上添水，保持清汤状态。",
+    "supported": false
+  },
+  {
+    "id": "X20",
+    "action": "翻面",
+    "step": "把鱼排两侧煎至金黄，整个过程都让鱼排贴着锅底。",
+    "supported": false
+  },
+  {
+    "id": "X21",
+    "action": "蒸熟",
+    "step": "南瓜切块装盘，准备稍后蒸制，眼下还没加热。",
+    "supported": false
+  },
+  {
+    "id": "X22",
+    "action": "切碎",
+    "step": "把黄瓜切成薄片，整片摆入盘中作装饰。",
+    "supported": false
+  },
+  {
+    "id": "X23",
+    "action": "搅匀",
+    "step": "将面粉和水分别放在盆边，暂时保持分开。",
+    "supported": false
+  },
+  {
+    "id": "X24",
+    "action": "焯水",
+    "step": "白菜放进蒸锅蒸熟，全程不放进沸水。",
+    "supported": false
+  },
+  {
+    "id": "X25",
+    "action": "加盐",
+    "step": "为了最后调味，先备好食盐和小勺放在手边。",
+    "supported": false
+  },
+  {
+    "id": "X26",
+    "action": "翻炒",
+    "step": "肉丝沥干后放进盘中备用，随后清理案板和刀具。",
+    "supported": false
+  },
+  {
+    "id": "X27",
+    "action": "收汁",
+    "step": "可以把汤汁煮浓，也可以直接盛出，按口味选择。",
+    "supported": false
+  },
+  {
+    "id": "X28",
+    "action": "翻面",
+    "step": "如果饼底还没定型，就先别翻面，继续煎一会儿。",
+    "supported": false
+  },
+  {
+    "id": "X29",
+    "action": "蒸熟",
+    "step": "为了蒸熟土豆，先把烤箱预热到合适温度。",
+    "supported": false
+  },
+  {
+    "id": "X30",
+    "action": "切碎",
+    "step": "把葱洗净放在案板上，等会儿再考虑怎么处理。",
+    "supported": false
+  },
+  {
+    "id": "X31",
+    "action": "搅匀",
+    "step": "面糊倒在碗边备用，蛋液单独放着不要混合。",
+    "supported": false
+  },
+  {
+    "id": "X32",
+    "action": "焯水",
+    "step": "豆角需要入沸水汆烫，青菜洗净切段后直接清炒。",
+    "supported": false
+  }
+]

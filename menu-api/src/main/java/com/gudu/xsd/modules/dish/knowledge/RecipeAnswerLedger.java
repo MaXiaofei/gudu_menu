@@ -5,9 +5,8 @@ import java.util.*;
 
 /** 持久化隔离评测尝试。发送在事务之外，未知状态保留费用。 */
 final class RecipeAnswerLedger {
-    private static final long HOLD = 281600;
     private static final long RERANK_HOLD = 512000;
-    private static final long CAP = 10000000;
+    private final QwenGeneration generation;
     private final RecipeDatabase db;
     private final RecipeBudget budget;
     private final Clock clock;
@@ -15,6 +14,11 @@ final class RecipeAnswerLedger {
     record Ticket(String id, String month) {}
 
     RecipeAnswerLedger(RecipeDatabase db, RecipeBudget budget, Clock clock) {
+        this(db,budget,clock,QwenGeneration.FLASH_37);
+    }
+
+    RecipeAnswerLedger(RecipeDatabase db, RecipeBudget budget, Clock clock, QwenGeneration generation) {
+        this.generation = Objects.requireNonNull(generation);
         this.db = db;
         this.budget = budget;
         this.clock = clock;
@@ -46,10 +50,10 @@ final class RecipeAnswerLedger {
     }
 
     private record Rates(long hold, long input, long output, int outputLimit, String space) {}
-    private Rates rates(String phase) {
+    private static Rates rates(String phase,QwenGeneration generation) {
         return "RERANK".equals(phase)
                 ? new Rates(RERANK_HOLD, 500L, 0L, 0, "cn-beijing/qwen3-rerank")
-                : new Rates(HOLD, 200L, 800L, 96, "cn-beijing/qwen3.7-flash");
+                : new Rates(generation.hold(), generation.input, generation.output, 96, generation.space());
     }
 
     private void lockRun(String run) {
@@ -77,7 +81,11 @@ final class RecipeAnswerLedger {
                         select count(*) from recipe_answer_attempt where run_id=?
                         and state in ('RESERVED','SENT','UNKNOWN')
                         """, Integer.class, run) != 0) return null;
-                Rates rates = rates(phase);
+                Rates rates = rates(phase,generation);
+                if (db.sql.queryForObject("""
+                        select count(*) from recipe_answer_attempt a join recipe_charge c on c.attempt=a.attempt
+                        where a.run_id=? and a.phase<>'RERANK' and c.space_id<>?
+                        """,Integer.class,run,generation.space()) != 0) return null;
                 long hold = rates.hold();
                 LocalDate day = LocalDate.now(clock.withZone(RecipeBudget.ZONE));
                 String month = YearMonth.from(day).toString();
@@ -90,7 +98,7 @@ final class RecipeAnswerLedger {
                         from recipe_answer_attempt a join recipe_charge c on c.attempt=a.attempt
                         where a.run_id=? and a.state<>'RELEASED'
                         """, Long.class, run);
-                if (total == null || total > CAP - hold || !budget.dailyFits(day,hold)
+                if (total == null || total > generation.batchCap - hold || !budget.dailyFits(day,hold)
                         || !allowedCurrent()) return null;
                 int updated = db.sql.update("""
                         update recipe_month set reserved=reserved+? where month_key=?
@@ -128,8 +136,22 @@ final class RecipeAnswerLedger {
                 String.class,t.id());
     }
 
-    private String phase(Ticket t) {
-        return db.sql.queryForObject("select phase from recipe_answer_attempt where attempt=?", String.class, t.id());
+    // 已发送的旧请求也可能在升级后才结算。只接受型号、两端费率、预占全部吻合的记录。
+    private Rates originalRates(Ticket t,boolean sending) {
+        return db.sql.queryForObject("""
+                select a.phase,a.input_nano_per_token,a.output_nano_per_token,c.space_id,c.rate_nano,c.reserved
+                from recipe_answer_attempt a join recipe_charge c on c.attempt=a.attempt
+                where a.attempt=? and c.month_key=? and c.purpose='ANSWER_EVAL' and c.actual is null
+                """, (row,index) -> {
+            for (var model : QwenGeneration.values()) {
+                if (sending && model!=generation) continue;
+                var r=rates(row.getString(1),model);
+                if (r.input()==row.getLong(2) && r.output()==row.getLong(3)
+                        && r.space().equals(row.getString(4)) && r.input()==row.getLong(5)
+                        && r.hold()==row.getLong(6)) return r;
+            }
+            throw new IllegalStateException("选证费率不一致");
+        },t.id(),t.month());
     }
 
     private void lockMonth(Ticket t) {
@@ -149,7 +171,7 @@ final class RecipeAnswerLedger {
                 if (run == null) return false;
                 lockRun(run);
                 lockMonth(t);
-                long hold = rates(phase(t)).hold();
+                long hold = originalRates(t,true).hold();
                 if (!"RESERVED".equals(state(t))) return false;
                 LocalDate today = LocalDate.now(clock.withZone(RecipeBudget.ZONE));
                 var billed = db.sql.queryForObject("select billed_on from recipe_charge where attempt=?",
@@ -179,8 +201,7 @@ final class RecipeAnswerLedger {
                 if (run == null) return false;
                 lockRun(run);
                 lockMonth(t);
-                String phase = phase(t);
-                Rates rates = rates(phase);
+                Rates rates = originalRates(t,false);
                 long hold = rates.hold();
                 if (!"SENT".equals(state(t))) return false;
                 if (input < 0 || input > 1024 || output < 0 || output > rates.outputLimit()

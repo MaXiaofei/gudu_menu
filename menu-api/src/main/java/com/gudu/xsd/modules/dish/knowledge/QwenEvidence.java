@@ -10,7 +10,8 @@ import java.util.*;
 
 /** 隔离评测的固定千问协议，不负责发送请求。 */
 final class QwenEvidence {
-    static final String MODEL = "qwen3.7-flash";
+    // 旧协议使用固定版本，不能更改已冻结的请求摘要。
+    static final String MODEL = QwenGeneration.FLASH_37.model;
     static final URI ENDPOINT =
             URI.create("https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions");
     private static final ObjectMapper JSON = new ObjectMapper()
@@ -134,6 +135,10 @@ final class QwenEvidence {
     record Envelope(String content, int input, int output, boolean knownUsage, boolean valid) {}
 
     static Envelope envelope(int status, String response) {
+        return envelope(status,response,QwenGeneration.FLASH_37);
+    }
+
+    static Envelope envelope(int status,String response,QwenGeneration generation) {
         Envelope unknown = new Envelope(null, -1, -1, false, false);
         if (status != 200 || response == null || response.length() > 65536) return unknown;
         try {
@@ -149,7 +154,7 @@ final class QwenEvidence {
                     && integer(details.path("reasoning_tokens")) != 0)))) return unknown;
             Envelope invalid = new Envelope(null, in, out, true, false);
             JsonNode choices = root.path("choices");
-            if (!MODEL.equals(root.path("model").textValue()) || !choices.isArray() || choices.size() != 1) return invalid;
+            if (!generation.model.equals(root.path("model").textValue()) || !choices.isArray() || choices.size() != 1) return invalid;
             JsonNode choice = choices.get(0), message = choice.path("message");
             if (!choice.isObject() || !"stop".equals(choice.path("finish_reason").textValue())
                     || (!choice.path("index").isMissingNode() && integer(choice.path("index")) != 0)
