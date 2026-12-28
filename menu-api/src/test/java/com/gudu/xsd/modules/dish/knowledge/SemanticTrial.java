@@ -22,6 +22,7 @@ final class SemanticTrial implements RecipeAnswers.SemanticPicker {
     private final RecipeReranker reranker;
     private final AtomicInteger calls = new AtomicInteger();
     private int maxBytes;
+    private final Map<String, List<Integer>> rawSelections = new HashMap<>();
     private final Map<String, String> relations = new HashMap<>();
 
     SemanticTrial(RecipeAnswerLedger ledger, UUID run, Map<String, Input> inputs, Simulator simulator) {
@@ -39,6 +40,7 @@ final class SemanticTrial implements RecipeAnswers.SemanticPicker {
 
     int calls() { return calls.get(); }
     int maxBytes() { return maxBytes; }
+    List<Integer> selected(String task) { return rawSelections.getOrDefault(task, List.of()); }
     String relation(String task) { return relations.get(task); }
 
     @Override
@@ -86,7 +88,9 @@ final class SemanticTrial implements RecipeAnswers.SemanticPicker {
         if (!ledger.settle(ticket, reply.input(), reply.output()) || !ledger.allowed()
                 || !valid(current) || reply.relation() == null || reply.ids() == null) return List.of();
         relations.put(task, reply.relation());
-        return reply.ids().stream().map(id -> id - base + 1).sorted().toList();
+        var positions = reply.ids().stream().map(id -> id - base + 1).sorted().toList();
+        rawSelections.put(task, positions);
+        return positions;
     }
 
     private static boolean valid(BooleanSupplier current) {

@@ -146,6 +146,7 @@ final class RecipeQuestions {
         var positions = new TreeSet<Integer>();
         for (Integer n : selected)
             if (n == null || n < 1 || n > candidates.size() || !positions.add(n)) return missing;
+        if (!RecipeIngredientEvidence.supports(recipe, verb, positions)) return missing;
         var items = new ArrayList<RecipeAnswers.Item>();
         for (int n : positions) {
             var item = fact(recipe, null, n, "第" + n + "步", null);

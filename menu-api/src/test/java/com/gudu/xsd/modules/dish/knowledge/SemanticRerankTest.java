@@ -173,7 +173,12 @@ class SemanticRerankTest extends SemanticFixture {
             latency.add((System.nanoTime()-start)/1000);
             assertTrue(trial.calls() <= 1);
             generations += trial.calls();
-            var actual = citations(result);
+            // 原始选证与最终引用分开评分。拦截错误引用不能给生成模型加分。
+            var actual = trial.selected(sample.id());
+            var shown = citations(result);
+            assertTrue(shown.isEmpty() || shown.equals(actual), sample.id());
+            if (actual.equals(sample.expected())) assertEquals(actual, shown, sample.id());
+            if (script.number() == 1 || script.number() == 3) assertTrue(shown.isEmpty(), sample.id());
             if (actual.isEmpty()) {
                 if (sample.expected().isEmpty()) rejected++;
                 else missed++;
