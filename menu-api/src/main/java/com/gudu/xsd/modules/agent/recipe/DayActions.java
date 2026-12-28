@@ -23,9 +23,12 @@ public final class DayActions {
     public enum Kind { MENU, SHOPPING }
     public record Ref(long task, Kind kind, int revision) {}
     public record Preview(Plan plan, List<Need> needs, List<Line> checked, Long targetList,
-                          Ref menu, Ref shopping, long expires) {}
+                          Ref menu, Ref shopping, long expires, Map<Long,String> unitNames) {
+        public Preview { unitNames=Map.copyOf(unitNames); }
+    }
     public record Result(Ref ref, String state, List<Long> ids, String undoTicket, long expires) {}
-    private record Form(Request request, List<Line> lines, boolean verifyStock, Long targetRevision) {}
+    private record Form(Request request, List<Line> lines, boolean verifyStock, Long targetRevision,
+                        Map<Long,String> unitNames) {}
     private record Saved(Ref ref, long epoch, String hash, String payload, String state, long expires,
                          String confirm, String undo, String ticket, String result, String ids) {}
     private record Outcome(List<Long> ids, DayMenus.Receipt menus, DayShopping.Receipt shopping) {}
@@ -42,8 +45,11 @@ public final class DayActions {
     private final DayPlanner planner = new DayPlanner();
     private final DayMenus menus;
     private final DayShopping shopping;
+    private final DayUndoGuard guard;
 
-    DayActions(DataSource ds, RecipeGate gate, Clock clock, DaySource source, DayMenus menus, DayShopping shopping) {
+    DayActions(DataSource ds, RecipeGate gate, Clock clock, DaySource source, DayMenus menus, DayShopping shopping,
+               DayUndoGuard guard) {
+        this.guard=Objects.requireNonNull(guard);
         this.gate=gate;
         this.clock=clock;
         this.source=source;
@@ -148,6 +154,7 @@ public final class DayActions {
                         || !plan.equals(planner.plan(q,fresh))) throw stale();
             } else if (!s.equals(fresh)) throw stale();
             var t=RecipeGate.actor();
+            guard.prune(clock.millis());
             sql.update("update recipe_day_action set payload=null,result_data=null,undo_ticket=null where "+OWNER
                     +" and expires_ms<=? and (payload is not null or result_data is not null) limit 20",
                     t.familyId(),t.accountId(),t.profileId(),clock.millis());
@@ -180,7 +187,8 @@ public final class DayActions {
         long expires=clock.millis()+TTL;
         boolean empty=plan.meals().values().stream().allMatch(List::isEmpty);
         Form form=new Form(q,List.copyOf(checked),buy || (q.noPurchase() && q.available().isEmpty()),
-                !empty && buy && s.stockAvailable() ? bindTarget(q.shoppingListId()) : null);
+                !empty && buy && s.stockAvailable() ? bindTarget(q.shoppingListId()) : null,
+                checked.isEmpty() ? Map.of() : shopping.validateLines(checked));
         if (empty && !rows.isEmpty()) throw new DomainException("请选择至少一道菜或取消");
         Ref menu=null, purchase=null;
         if (!empty && changeMenu) menu=store(task,Kind.MENU,rows.get(Kind.MENU),epoch,expires,form,s,plan);
@@ -191,7 +199,7 @@ public final class DayActions {
         var display=needs.stream().map(n -> elsewhere.contains(n.ingredientId())
                 ? new Need(n.ingredientId(),n.name(),n.stock(),n.selectable(),n.selected(),n.origins(),
                         n.quantity(),n.unit(),n.reason()+"，其他采购单也有未买项") : n).toList();
-        return new Preview(plan,display,form.lines,q.shoppingListId(),menu,purchase,expires);
+        return new Preview(plan,display,form.lines,q.shoppingListId(),menu,purchase,expires,form.unitNames);
     }
 
     private Saved current(Map<Kind,Saved> rows,Ref ref) {
@@ -225,7 +233,7 @@ public final class DayActions {
 
     public Preview select(Ref ref,List<Line> selection) {
         if (ref.kind()!=Kind.SHOPPING) throw stale();
-        if (selection==null) throw stale();
+        if (selection==null || selection.stream().anyMatch(Objects::isNull)) throw stale();
         var checked=List.copyOf(selection);
         return locked(ref.task(),false,rows -> {
             var a=current(rows,ref);
@@ -283,7 +291,8 @@ public final class DayActions {
                 if (form.lines.isEmpty() || !s.stockAvailable() || q.noPurchase()) throw stale();
                 validate(planner.needs(p,s),form.lines);
                 advanceTarget(form);
-                var receipt=shopping.append(q.shoppingListId(),form.lines,q.date());
+                var receipt=shopping.append(q.shoppingListId(),form.lines,q.date(),
+                        form.unitNames==null ? Map.of() : form.unitNames);
                 outcome=new Outcome(List.of(receipt.after().listId()),null,receipt);
             } else {
                 var selected=new LinkedHashMap<String,List<Long>>();
@@ -294,6 +303,8 @@ public final class DayActions {
             }
             String ticket=UUID.randomUUID().toString();
             long until=clock.millis()+TTL;
+            guard.protect(ref.task(),until,outcome.ids,outcome.shopping);
+            if (clock.millis()>=a.expires) throw stale();
             update(ref,"state='DONE',confirm_key=?,payload=null,result_data=?,result_ids=?,undo_ticket=?,expires_ms=?",
                     digest,encode(outcome),encode(outcome.ids),ticket,until);
             return new Result(ref,"DONE",outcome.ids,ticket,until);
@@ -326,6 +337,7 @@ public final class DayActions {
             var outcome=decode(a.result,Outcome.class);
             if (ref.kind()==Kind.MENU) menus.undo(outcome.menus);
             else shopping.undo(outcome.shopping);
+            guard.consume(ref.task(),clock.millis(),outcome.ids,outcome.shopping);
             update(ref,"state='UNDONE',undo_key=?,result_data=?",digest,encode(new Outcome(outcome.ids,null,null)));
             return new Result(ref,"UNDONE",outcome.ids,null,a.expires);
         });

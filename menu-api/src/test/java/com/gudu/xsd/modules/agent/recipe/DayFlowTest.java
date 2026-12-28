@@ -3,6 +3,8 @@ package com.gudu.xsd.modules.agent.recipe;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.gudu.xsd.common.BizException;
+import com.gudu.xsd.common.domain.DomainException;
 import com.gudu.xsd.common.tenant.*;
 import com.gudu.xsd.config.MybatisPlusConfig;
 import com.gudu.xsd.modules.cookbook.DayCookbookReferences;
@@ -49,6 +51,8 @@ class DayFlowTest {
     final JdbcTemplate db=new JdbcTemplate(ds);
     private SqlSessionTemplate session;
     private RecipeAgent agent;
+    private MenuService manualMenu;
+    private ShoppingService manualShopping;
     private final LocalDate date=LocalDate.of(2027,1,4);
     private int serial;
 
@@ -65,7 +69,8 @@ class DayFlowTest {
         }
         var schema=new ResourceDatabasePopulator(new FileSystemResource("sql/V107__recipe_task.sql"),
                 new FileSystemResource("sql/V108__recipe_day_action.sql"),
-                new FileSystemResource("sql/V109__recipe_route_eval.sql"));
+                new FileSystemResource("sql/V109__recipe_route_eval.sql"),
+                new FileSystemResource("sql/V110__recipe_day_undo_guard.sql"));
         schema.execute(ds);
         schema.execute(ds);
         var config=new MybatisConfiguration();
@@ -134,6 +139,11 @@ class DayFlowTest {
         var shop=new ShoppingService(mapper(ShoppingItemMapper.class),null,ing,dict,md,null,null,null,log);
         ReflectionTestUtils.setField(shop,"baseMapper",mapper(ShoppingListMapper.class));
         shop.setMenuService(menu);
+        var guard=new RecipeAgentConfiguration().dayUndoGuard(ds);
+        menu.setEditListener(guard);
+        shop.setEditListener(guard);
+        manualMenu=menu;
+        manualShopping=shop;
         shop.setDayDependencies(new DayIngredientLookup(ing),new DayPurchaseUnits(dict),new DayPurchaseHistory(log));
         var shopping=new DayShopping(shop);
         var refs=new DayMenuReferences(mapper(MenuPrepStatusMapper.class),mapper(MenuInviteMapper.class),
@@ -145,13 +155,13 @@ class DayFlowTest {
         var permissions=new MpPermissionService(mapper(MemberMapper.class));
         var answers=com.gudu.xsd.modules.dish.knowledge.DayAnswerFixture.create(ds);
         if (strategy==null) return new RecipeAgentConfiguration().dayAgent(ds,permissions,
-                members,menus,shopping,answers,Clock.systemUTC());
+                members,menus,shopping,answers,Clock.systemUTC(),guard);
         var gate=new RecipeGate(ds,permissions);
         var stock=new com.gudu.xsd.modules.pantry.application.DayStockSource(db);
         var source=new com.gudu.xsd.modules.mealplan.application.DaySource(
                 new com.gudu.xsd.modules.dish.knowledge.DayRecipeSource(db),new DayMemberSource(members,db),stock,shopping);
         return new RecipeAgent(strategy,gate,new TaskMeter(ds),source,
-                new DayActions(ds,gate,Clock.systemUTC(),source,menus,shopping),answers,stock);
+                new DayActions(ds,gate,Clock.systemUTC(),source,menus,shopping,guard),answers,stock);
     }
 
     @BeforeEach void seed() {
@@ -401,5 +411,371 @@ class DayFlowTest {
         assertEquals("DONE",a.status(selected.shopping()).state());
         assertEquals(2,count("shopping_item"));
         assertEquals(1,count("shopping_list where deleted=0"));
+    }
+
+    private DayActions.Preview constrained(Set<String> forbidden, Set<String> requirements, int minutes) {
+        var q=new Request(date,2,Map.of("DINNER",1),minutes,null,forbidden,Set.of(),false,
+                List.of(5L,6L),Map.of(),null,Set.of(),List.of(3L),requirements);
+        return agent.plan("boundary-"+(++serial),q,true).value();
+    }
+
+    @Test void invalidDurationCannotCancelPartOfActualCookingTime() {
+        db.update("update dish set prep_time=-10,cook_time=25 where id=5");
+        try {
+            var plan=constrained(Set.of(),Set.of(),20);
+            assertEquals(List.of(6L),plan.plan().meals().get("DINNER"));
+            db.update("update dish set prep_time=2147483647,cook_time=1 where id=5");
+            assertEquals(List.of(6L),constrained(Set.of(),Set.of(),20).plan().meals().get("DINNER"));
+            db.update("update dish set prep_time=0,cook_time=20 where id=5");
+            assertEquals(List.of(5L),constrained(Set.of(),Set.of(),20).plan().meals().get("DINNER"));
+        } finally {db.update("update dish set prep_time=2,cook_time=5 where id=5");}
+    }
+
+    @Test void blankFoodNameIsNotUsableEvidence() {
+        db.update("update ingredient set name='  ' where id=10");
+        try {
+            var result=constrained(Set.of("杏仁"),Set.of(),20);
+            assertEquals(List.of(6L),result.plan().meals().get("DINNER"));
+            assertEquals(List.of(11L),result.needs().stream().map(n->n.ingredientId()).toList());
+        } finally {db.update("update ingredient set name='山药' where id=10");}
+    }
+
+    @Test void onlyTypedLabelsCanEstablishHardConstraints() {
+        db.update("insert into sys_dict(id,dict_group,name) values(45,'purchase_unit','少油'),(46,'tag','少油')");
+        db.update("insert into dish_dict values(5,45,'tag'),(6,46,'tag')");
+        try {
+            var result=constrained(Set.of(),Set.of("少油"),20);
+            assertEquals(List.of(6L),result.plan().meals().get("DINNER"));
+            db.update("update dish_dict set rel_type='category' where dish_id=6");
+            var missing=constrained(Set.of(),Set.of("少油"),20);
+            assertTrue(missing.plan().sources().isEmpty());
+            assertFalse(missing.plan().gaps().isEmpty());
+            assertNull(missing.menu());
+            assertNull(missing.shopping());
+        } finally {
+            db.update("delete from dish_dict where dict_id in (45,46)");
+            db.update("delete from sys_dict where id in (45,46)");
+        }
+    }
+
+    @Test void omittedIngredientInStepCanVetoButNeverAddAnItem() {
+        db.update("insert into dish_step values(99,5,1,1,'拌入花生碎后盛出')");
+        try {
+            var result=constrained(Set.of("花生"),Set.of(),20);
+            assertEquals(List.of(6L),result.plan().meals().get("DINNER"));
+            assertEquals(List.of(11L),result.needs().stream().map(n->n.ingredientId()).toList());
+            assertFalse(result.toString().contains("拌入花生碎"));
+            db.update("update dish_step set text='倒入西红柿丁' where id=99");
+            assertEquals(List.of(6L),constrained(Set.of("番茄"),Set.of(),20).plan().meals().get("DINNER"));
+            db.update("update dish_step set text='加入洋　芋再翻炒' where id=99");
+            assertEquals(List.of(6L),constrained(Set.of("马铃薯"),Set.of(),20).plan().meals().get("DINNER"));
+            var ok=constrained(Set.of(),Set.of(),20);
+            assertEquals(List.of(5L),ok.plan().meals().get("DINNER"));
+            assertEquals(List.of(10L),ok.needs().stream().map(n->n.ingredientId()).toList());
+        } finally {db.update("delete from dish_step where id=99");}
+    }
+
+    private void rejectChange(List<DayShopping.Line> lines) {
+        var a=agent.actions();
+        var selected=a.select(preview().shopping(),List.of(new DayShopping.Line(10,new BigDecimal("1.20"),2L)));
+        var original=selected.shopping();
+        var before=a.status(original);
+        RuntimeException error=assertThrows(RuntimeException.class,()->a.select(original,lines));
+        assertTrue(error instanceof com.gudu.xsd.common.BizException
+                || error instanceof com.gudu.xsd.common.domain.DomainException,error.getClass().getName());
+        assertEquals(before,a.status(original));
+        assertEquals(0,count("shopping_item")+count("shopping_list"));
+        a.confirm(original,"preserved");
+        assertEquals(1,count("shopping_item where ingredient_id=10 and purchase_unit_id=2 and purchase_amount=1.20"));
+    }
+
+    @Test void invalidPurchaseAmountsDoNotReplaceThePreview() {
+        assertAll(
+                ()->rejectChange(List.of(new DayShopping.Line(10,new BigDecimal("1.001"),2L))),
+                ()->{seed();rejectChange(List.of(new DayShopping.Line(10,new BigDecimal("100000000.00"),2L)));});
+    }
+
+    @Test void nonexistentOrWrongKindOfUnitDoesNotReplaceThePreview() {
+        assertAll(
+                ()->rejectChange(List.of(new DayShopping.Line(10,BigDecimal.ONE,999L))),
+                ()->{seed();rejectChange(List.of(new DayShopping.Line(10,BigDecimal.ONE,1L)));});
+    }
+
+    @Test void nullLineIsRejectedAsABusinessError() {
+        rejectChange(Collections.singletonList(null));
+    }
+
+    @Test void representableAmountAndConfirmationTimeUnitRecheck() {
+        var a=agent.actions();
+        var p=a.select(preview().shopping(),List.of(new DayShopping.Line(10,new BigDecimal("99999999.990"),2L)));
+        db.update("update sys_dict set dict_group='unit' where id=2");
+        try {
+            assertThrows(RuntimeException.class,()->a.confirm(p.shopping(),"changed-unit"));
+            assertEquals(0,count("shopping_list")+count("shopping_item"));
+        } finally {db.update("update sys_dict set dict_group='purchase_unit' where id=2");}
+        var revised=a.select(p.shopping(),List.of(new DayShopping.Line(10,new BigDecimal("1.200"),2L)));
+        a.confirm(revised.shopping(),"valid");
+        assertEquals(1,count("shopping_item where purchase_amount=1.20 and purchase_unit_id=2"));
+    }
+
+    @Test void pantryRequiresBothVisibleIngredientAndCurrentHouseholdStock() {
+        db.update("insert into ingredient(id,name,family_id,deleted) values (31,'家庭原料',1,0),(32,'外部原料',2,0),(33,'已删除',1,1)");
+        db.update("insert into ingredient_stock values (1,31,'LOW'),(1,32,'NONE'),(1,33,'ENOUGH'),(1,34,'LOW')");
+        try {
+            var query=List.of(10L,31L,32L,33L,34L,35L);
+            var answer=agent.pantry("mixed-stock",query);
+            assertEquals(Map.of(10L,"NONE",31L,"LOW"),answer.value());
+            assertEquals(1,answer.stats().tools());
+            assertEquals(0,answer.stats().generations()+answer.stats().embeddings()+answer.stats().reranks());
+            db.update("update ingredient_stock set level='INVALID' where family_id=1 and ingredient_id=32");
+            assertEquals(answer.value(),agent.pantry("hidden-error",query).value());
+            db.update("update ingredient_stock set level='INVALID' where family_id=1 and ingredient_id=31");
+            assertThrows(IllegalStateException.class,()->agent.pantry("real-error",query));
+            assertEquals(0,count("shopping_item"));
+        } finally {
+            db.update("delete from ingredient_stock where ingredient_id between 31 and 34");
+            db.update("delete from ingredient where id between 31 and 33");
+        }
+    }
+
+    @Test void unitRenameBlocksStaleAppendUntilReselectedAndDoesNotAffectMenu() {
+        var a=agent.actions();
+        var initial=a.select(preview().shopping(),List.of(new DayShopping.Line(10L,null,null)));
+        long list=a.confirm(initial.shopping(),"create-target").ids().get(0);
+        var q=new Request(date,2,Map.of("DINNER",1),null,null,Set.of(),Set.of(),false,
+                List.of(6L),Map.of(),list,Set.of(),List.of(3L));
+        var p=agent.plan("target-units",q,true).value();
+        var lines=List.of(new DayShopping.Line(11L,BigDecimal.ONE,2L));
+        assertTrue(p.unitNames().isEmpty());
+        var selection=a.select(p.shopping(),lines);
+        assertEquals(Map.of(2L,"斤"),selection.unitNames());
+        var selected=selection.shopping();
+        db.update("update sys_dict set name='箱' where id=2");
+        try {
+            assertThrows(BizException.class,()->service().actions().confirm(selected,"old-unit"));
+            assertEquals("PENDING",a.status(selected).state());
+            assertEquals(1,count("shopping_item where list_id="+list));
+            assertEquals(0,count("recipe_day_target where list_id="+list+" and revision<>0"));
+            assertEquals(1,a.confirm(p.menu(),"independent").ids().size());
+            var changed=a.select(selected,lines);
+            assertEquals(Map.of(2L,"箱"),changed.unitNames());
+            assertEquals(Map.of(2L,"斤"),selection.unitNames());
+            a.confirm(changed.shopping(),"new-unit");
+            assertEquals(1,count("shopping_item where ingredient_id=11 and purchase_amount=1 and purchase_unit_id=2 and list_id="+list));
+        } finally {db.update("update sys_dict set name='斤' where id=2");}
+    }
+
+    @Test void blankPurchaseUnitPreservesExistingSelection() {
+        var a=agent.actions();
+        var lines=List.of(new DayShopping.Line(10L,BigDecimal.ONE,2L));
+        var original=a.select(preview().shopping(),lines).shopping();
+        db.update("insert into sys_dict(id,dict_group,name) values(49,'purchase_unit','　 ')");
+        try {
+            assertThrows(BizException.class,()->a.select(original,List.of(new DayShopping.Line(10L,BigDecimal.ONE,49L))));
+            assertEquals("PENDING",a.status(original).state());
+            assertEquals(0,count("shopping_item")+count("shopping_list"));
+            db.update("update sys_dict set name='箱' where id=49");
+            a.confirm(original,"unchanged");
+            assertEquals(1,count("shopping_item where ingredient_id=10 and purchase_unit_id=2"));
+        } finally {db.update("delete from sys_dict where id=49");}
+    }
+
+    private void editInTransaction(Runnable edit) {
+        var tx=new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(ds));
+        tx.executeWithoutResult(status->edit.run());
+    }
+
+    @Test void noteChangedAndRestoredBlocksAllMealsAfterRestart() {
+        var a=agent.actions();
+        var p=preview();
+        var saved=a.confirm(p.menu(),"save");
+        long lunch=saved.ids().get(1);
+        editInTransaction(()->assertTrue(manualMenu.updateDishNote(lunch,6L,"切细")));
+        editInTransaction(()->assertTrue(manualMenu.updateDishNote(lunch,6L,null)));
+        assertEquals(1,count("menu_dish where menu_id="+lunch+" and note is null"));
+        assertThrows(DomainException.class,()->service().actions().undo(p.menu(),saved.undoTicket(),"unsafe"));
+        assertEquals("DONE",a.status(p.menu()).state());
+        assertEquals(3,count("menu where deleted=0"));
+        assertEquals(3,count("menu_dish"));
+        assertEquals("PENDING",a.status(p.shopping()).state());
+    }
+
+    @Test void purchaseChangedAndRestoredBlocksWholeUndo() {
+        var a=agent.actions();
+        var selected=a.select(preview().shopping(),List.of(new DayShopping.Line(10L,BigDecimal.ONE,2L),
+                new DayShopping.Line(11L,null,null))).shopping();
+        var saved=a.confirm(selected,"buy");
+        long item=db.queryForObject("select id from shopping_item where ingredient_id=10",Long.class);
+        editInTransaction(()->manualShopping.updatePurchase(item,BigDecimal.TEN,2L));
+        assertEquals(1,count("shopping_item where purchase_amount=10"));
+        editInTransaction(()->manualShopping.updatePurchase(item,BigDecimal.ONE,2L));
+        assertEquals(1,count("shopping_item where purchase_amount=1"));
+        assertThrows(DomainException.class,()->service().actions().undo(selected,saved.undoTicket(),"unsafe"));
+        assertEquals("DONE",a.status(selected).state());
+        assertEquals(2,count("shopping_item"));
+        assertEquals(1,count("shopping_list where deleted=0"));
+    }
+
+    @Test void deletedManualAdditionStillProtectsNewList() {
+        var a=agent.actions();
+        var selected=a.select(preview().shopping(),List.of(new DayShopping.Line(10L,null,null))).shopping();
+        var saved=a.confirm(selected,"buy");
+        long list=saved.ids().get(0);
+        editInTransaction(()->manualShopping.addItemCustom(list,"临时添加",null,null,null));
+        long added=db.queryForObject("select id from shopping_item where custom_name='临时添加'",Long.class);
+        editInTransaction(()->manualShopping.deleteItem(added));
+        assertEquals(1,count("shopping_item"));
+        assertThrows(DomainException.class,()->a.undo(selected,saved.undoTicket(),"after-use"));
+        assertEquals(1,count("shopping_item"));
+        assertEquals(1,count("shopping_list where deleted=0"));
+    }
+
+    @Test void committedEditWinsButRollbackAndEqualValuesPreserveUndo() {
+        var a=agent.actions();
+        var p=preview();
+        var saved=a.confirm(p.menu(),"save");
+        long lunch=saved.ids().get(1);
+        assertThrows(IllegalStateException.class,()->editInTransaction(()->{
+            assertTrue(manualMenu.updateDishNote(lunch,6L,"切细"));
+            throw new IllegalStateException("rollback");
+        }));
+        editInTransaction(()->assertTrue(manualMenu.updateDishNote(lunch,6L,"  ")));
+        assertEquals("UNDONE",a.undo(p.menu(),saved.undoTicket(),"undo").state());
+        var selected=a.select(p.shopping(),List.of(new DayShopping.Line(10L,BigDecimal.ONE,2L))).shopping();
+        var buy=a.confirm(selected,"buy");
+        long item=db.queryForObject("select id from shopping_item",Long.class);
+        editInTransaction(()->manualShopping.updatePurchase(item,new BigDecimal("1.00"),2L));
+        assertEquals("UNDONE",a.undo(selected,buy.undoTicket(),"undo-buy").state());
+        assertEquals(0,count("shopping_item")+count("menu where deleted=0"));
+    }
+
+    @Test void editOfOriginalItemCannotInvalidateUnrelatedAppendUndo() {
+        var a=agent.actions();
+        var first=a.select(preview().shopping(),List.of(new DayShopping.Line(10L,BigDecimal.ONE,2L))).shopping();
+        var saved=a.confirm(first,"first");
+        long list=saved.ids().get(0);
+        long original=db.queryForObject("select id from shopping_item",Long.class);
+        var q=new Request(date,1,Map.of("LUNCH",1),null,null,Set.of(),Set.of(),false,
+                List.of(6L),Map.of(),list,Set.of(),List.of(3L));
+        var added=a.select(agent.plan("add-on",q,true).value().shopping(),List.of(new DayShopping.Line(11L,null,null))).shopping();
+        var receipt=a.confirm(added,"second");
+        editInTransaction(()->manualShopping.updatePurchase(original,BigDecimal.TEN,2L));
+        assertEquals("UNDONE",a.undo(added,receipt.undoTicket(),"undo-second").state());
+        assertEquals(1,count("shopping_item where id="+original+" and purchase_amount=10"));
+        assertEquals(1,count("shopping_item"));
+        editInTransaction(()->manualShopping.updatePurchase(original,BigDecimal.ONE,2L));
+        assertThrows(DomainException.class,()->a.undo(first,saved.undoTicket(),"undo-first"));
+        assertEquals(1,count("shopping_list where deleted=0"));
+    }
+
+    @Test void temporaryDishAndMissingGuardCannotAuthorizeWholeMenuUndo() {
+        var a=agent.actions();
+        var p=preview();
+        var saved=a.confirm(p.menu(),"save");
+        long breakfast=saved.ids().get(0);
+        long task=p.menu().task();
+        String guards="recipe_day_undo_guard where family_id=1 and object_kind='MENU' and task_id="+task;
+        assertEquals(3,count(guards));
+        db.update("insert into recipe_day_undo_guard(family_id,object_kind,object_id,task_id,expires_ms) values(2,'MENU',?,?,?)",
+                breakfast,task,saved.expires());
+        try {
+            editInTransaction(()->assertEquals(List.of(6L),manualMenu.addDishes(breakfast,List.of(6L),3L)));
+            editInTransaction(()->assertTrue(manualMenu.removeDish(breakfast,6L)));
+            assertEquals(2,count(guards));
+            assertThrows(DomainException.class,()->a.undo(p.menu(),saved.undoTicket(),"after-add"));
+            assertEquals(2,count(guards));
+            assertEquals(1,count("recipe_day_undo_guard where family_id=2 and object_id="+breakfast));
+            assertEquals(3,count("menu where deleted=0"));
+            assertEquals(3,count("menu_dish"));
+        } finally {db.update("delete from recipe_day_undo_guard where family_id=2");}
+    }
+
+    @Test void missingOrExpiredGuardFailsClosedAndIsCleanedWithinFamily() {
+        var p=preview();
+        var a=agent.actions();
+        var saved=a.confirm(p.menu(),"save");
+        db.update("update recipe_day_undo_guard set expires_ms=0 where family_id=1 and task_id=?",p.menu().task());
+        db.update("insert into recipe_day_undo_guard values(2,'MENU',10,4,0)");
+        try {
+            assertThrows(DomainException.class,()->a.undo(p.menu(),saved.undoTicket(),"expired"));
+            preview();
+            assertEquals(0,count("recipe_day_undo_guard where family_id=1 and task_id="+p.menu().task()));
+            assertEquals(1,count("recipe_day_undo_guard where family_id=2 and expires_ms=0"));
+            assertThrows(DomainException.class,()->a.undo(p.menu(),saved.undoTicket(),"missing"));
+            assertEquals("DONE",a.status(p.menu()).state());
+            assertEquals(3,count("menu where deleted=0"));
+        } finally {db.update("delete from recipe_day_undo_guard where family_id=2");}
+    }
+
+    @Test void oldPayloadWithQuantityButNoUnitEvidenceRequiresFreshSelection() {
+        var a=agent.actions();
+        var p=preview();
+        var lines=List.of(new DayShopping.Line(10L,BigDecimal.ONE,2L));
+        var ref=a.select(p.shopping(),lines).shopping();
+        String filter=" where family_id=1 and task_id=? and action_kind='SHOPPING'";
+        String raw=db.queryForObject("select payload from recipe_day_action"+filter,String.class,ref.task());
+        var json=new com.fasterxml.jackson.databind.ObjectMapper();
+        try {
+            var old=(com.fasterxml.jackson.databind.node.ObjectNode)json.readTree(raw);
+            assertNotNull(old.remove("unitNames"));
+            db.update("update recipe_day_action set payload=?"+filter,old.toString(),ref.task());
+        } catch (com.fasterxml.jackson.core.JsonProcessingException invalid) {fail(invalid);}
+        assertThrows(BizException.class,()->a.confirm(ref,"old"));
+        assertEquals(0,count("shopping_item")+count("shopping_list"));
+        assertEquals("DONE",a.confirm(a.select(ref,lines).shopping(),"new").state());
+        assertEquals(1,count("shopping_item"));
+    }
+
+    @Test void undoCannotOvertakeAnEditThatAlreadyHoldsTheMeal() throws Exception {
+        var p=preview();
+        var saved=agent.actions().confirm(p.menu(),"save-for-edit");
+        var observer=service().actions();
+        var editor=manualMenu;
+        var entered=new CountDownLatch(1);
+        var pool=Executors.newSingleThreadExecutor();
+        try {
+            var tx=new org.springframework.transaction.support.TransactionTemplate(
+                    new org.springframework.jdbc.datasource.DataSourceTransactionManager(ds));
+            var attempt=tx.execute(status->{
+                assertTrue(editor.updateDishNote(saved.ids().get(0),5L,"切块"));
+                var concurrent=pool.submit(()->TenantContextHolder.callAs(OWNER,()->{
+                    entered.countDown();
+                    return assertThrows(DomainException.class,
+                            ()->observer.undo(p.menu(),saved.undoTicket(),"concurrent-undo"));
+                }));
+                try {
+                    assertTrue(entered.await(5,TimeUnit.SECONDS));
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    fail(ex);
+                }
+                assertTrue(editor.updateDishNote(saved.ids().get(0),5L,null));
+                return concurrent;
+            });
+            assertNotNull(attempt);
+            assertNotNull(attempt.get(15,TimeUnit.SECONDS));
+            assertEquals("DONE",observer.status(p.menu()).state());
+            assertEquals(3,count("menu where deleted=0"));
+            assertEquals(3,count("menu_dish where note is null"));
+        } finally {pool.shutdownNow();}
+    }
+
+    @Test void rollbackRestoresListProtectionAndOriginalItems() {
+        var a=agent.actions();
+        var ref=a.select(preview().shopping(),List.of(new DayShopping.Line(10L,null,null))).shopping();
+        var saved=a.confirm(ref,"new-list");
+        long id=saved.ids().get(0);
+        String filter="recipe_day_undo_guard where family_id=1 and task_id="+ref.task();
+        assertEquals(2,count(filter));
+        assertThrows(IllegalStateException.class,()->editInTransaction(()->{
+            manualShopping.renameList(id,"明天采购");
+            assertEquals(1,count(filter));
+            throw new IllegalStateException("rollback");
+        }));
+        assertEquals(2,count(filter));
+        assertEquals("UNDONE",a.undo(ref,saved.undoTicket(),"safe").state());
+        assertEquals(0,count(filter));
+        assertEquals(0,count("shopping_item")+count("shopping_list where deleted=0"));
     }
 }

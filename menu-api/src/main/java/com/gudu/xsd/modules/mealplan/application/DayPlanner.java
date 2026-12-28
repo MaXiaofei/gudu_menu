@@ -1,6 +1,7 @@
 package com.gudu.xsd.modules.mealplan.application;
 
 import java.math.BigDecimal;
+import com.gudu.xsd.modules.nutrition.domain.service.IngredientExclusions;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -38,7 +39,10 @@ public final class DayPlanner {
         public Food(long id, String name, BigDecimal amount, String unit) { this(id, name, amount, unit, List.of()); }
     }
     public record Recipe(long id, String name, Integer minutes, List<String> labels,
-                         List<Food> foods, String digest) {
+                         List<Food> foods, String digest, boolean stepConflict) {
+        public Recipe(long id, String name, Integer minutes, List<String> labels, List<Food> foods, String digest) {
+            this(id, name, minutes, labels, foods, digest, false);
+        }
         public Recipe { labels = List.copyOf(labels); foods = List.copyOf(foods); }
     }
     public record Member(long id, Set<String> allergies, Set<String> audiences, Integer sodiumMaxMg) {
@@ -122,9 +126,13 @@ public final class DayPlanner {
         for (Recipe r : snapshot.recipes())
             if (request.candidates().isEmpty() || request.candidates().contains(r.id())) recipes.put(r.id(), r);
         Set<String> rejections = new TreeSet<>(snapshot.rejectionReasons());
+        IngredientExclusions exclusions = exclusions(request, snapshot);
+        Map<Long,String> rejected = new HashMap<>();
+        List<Recipe> eligible = new ArrayList<>();
         for (Recipe r : recipes.values()) {
-            String reason = reject(r, request, snapshot);
-            if (reason != null) rejections.add(reason);
+            String reason = reject(r, request, snapshot, exclusions);
+            if (reason != null) { rejected.put(r.id(), reason); rejections.add(reason); }
+            else eligible.add(r);
         }
         Map<String,List<Long>> meals = new LinkedHashMap<>();
         List<String> gaps = new ArrayList<>();
@@ -137,11 +145,11 @@ public final class DayPlanner {
             Integer count = request.counts().get(meal);
             if (count == null) continue;
             List<Long> chosen = new ArrayList<>();
-            int minutes = 0;
+            long minutes = 0;
             List<Long> explicit = request.selected().getOrDefault(meal, List.of());
             for (long id : explicit) {
                 Recipe r = recipes.get(id);
-                String reason = reject(r, request, snapshot);
+                String reason = r == null ? "菜谱不可见或已下架" : rejected.get(id);
                 if (reason == null && chosen.contains(id)) reason = "同餐重复";
                 if (reason == null && !fitsMeal(r, minutes, request)) reason = "整餐时长超限或缺少依据";
                 if (reason != null) { gaps.add(meal + " 指定菜品 " + id + "：" + reason); continue; }
@@ -151,11 +159,24 @@ public final class DayPlanner {
             }
             // 指定餐次是用户编辑结果，空列表代表明确删菜，不自动补回。
             if (!request.selected().containsKey(meal)) {
-                while (chosen.size() < count) {
-                    final int elapsed = minutes;
-                    Recipe best = recipes.values().stream()
-                            .filter(r -> !used.contains(r.id()) && !reserved.contains(r.id()) && reject(r, request, snapshot) == null
+                int target = count;
+                List<Recipe> byTime = List.of();
+                if (request.maxMealMinutes() != null) {
+                    byTime = eligible.stream().filter(r -> !used.contains(r.id()) && !reserved.contains(r.id())
+                                    && r.minutes() != null && r.minutes() > 0)
+                            .sorted(Comparator.comparingInt(Recipe::minutes)).toList();
+                    target = Math.min(count, feasibleCount(byTime, used, reserved, -1, request.maxMealMinutes() - minutes));
+                }
+                final List<Recipe> orderedTimes = byTime;
+                while (chosen.size() < target) {
+                    final long elapsed = minutes;
+                    final int remaining = target - chosen.size() - 1;
+                    Recipe best = eligible.stream()
+                            .filter(r -> !used.contains(r.id()) && !reserved.contains(r.id())
                                     && fitsMeal(r, elapsed, request))
+                            .filter(r -> request.maxMealMinutes() == null || feasibleCount(
+                                    orderedTimes, used, reserved, r.id(),
+                                    request.maxMealMinutes() - elapsed - r.minutes()) >= remaining)
                             .sorted(Comparator.<Recipe>comparingInt(r -> preference(r, request)).reversed()
                                     .thenComparing(Comparator.<Recipe>comparingLong(r -> r.foods().stream()
                                             .filter(f -> ingredients.contains(f.id())).count()).reversed())
@@ -177,22 +198,43 @@ public final class DayPlanner {
         return new Plan(request.date(), request.people(), meals, gaps, sources, request.noPurchase());
     }
 
-    private static boolean fitsMeal(Recipe r, int elapsed, Request q) {
+    /** 按最短已知时长计算预算内最多可选道数。 */
+    private static int feasibleCount(List<Recipe> byTime, Set<Long> used, Set<Long> reserved,
+                                     long excluded, long budget) {
+        if (budget < 0) return 0;
+        long total = 0;
+        int count = 0;
+        for (Recipe r : byTime) {
+            if (r.id() == excluded || used.contains(r.id()) || reserved.contains(r.id())) continue;
+            if (total + r.minutes() > budget) break;
+            total += r.minutes();
+            count++;
+        }
+        return count;
+    }
+
+    private static boolean fitsMeal(Recipe r, long elapsed, Request q) {
         return q.maxMealMinutes() == null || (r.minutes() != null && r.minutes() > 0
                 && (long) elapsed + r.minutes() <= q.maxMealMinutes());
     }
     private static int preference(Recipe r, Request q) {
         return (int) q.preferences().stream().filter(p -> matches(r, p)).count();
     }
+    private static IngredientExclusions exclusions(Request q, Snapshot s) {
+        Set<String> forbidden = new HashSet<>(q.forbidden());
+        s.members().forEach(m -> forbidden.addAll(m.allergies()));
+        return IngredientExclusions.of(forbidden);
+    }
     static String reject(Recipe r, Request q, Snapshot s) {
+        return reject(r, q, s, exclusions(q, s));
+    }
+    private static String reject(Recipe r, Request q, Snapshot s, IngredientExclusions exclusions) {
         if (r == null) return "菜谱不可见或已下架";
-        if (r.foods().isEmpty() || r.foods().stream().anyMatch(f -> f.id() <= 0 || f.name() == null))
+        if (r.foods().isEmpty() || r.foods().stream().anyMatch(f -> f.id() <= 0 || f.name() == null || f.name().isBlank()))
             return "食材证据不足";
         if (q.maxDishMinutes() != null && (r.minutes() == null || r.minutes() <= 0 || r.minutes() > q.maxDishMinutes()))
             return "单菜时长超限或缺少依据";
-        Set<String> forbidden = new HashSet<>(q.forbidden());
-        s.members().forEach(m -> forbidden.addAll(m.allergies()));
-        if (forbidden.stream().anyMatch(p -> matches(r, p))) return "含禁用食材或忌口";
+        if (r.stepConflict() || hardConflict(r, exclusions)) return "含禁用食材或忌口";
         for (String requirement : q.requirements()) {
             boolean supported = switch (requirement) {
                 case "少油", "低脂" -> r.labels().stream().anyMatch(l -> l.equals(requirement));
@@ -224,6 +266,18 @@ public final class DayPlanner {
         }
         return null;
     }
+    private static final Set<String> FUZZY_UNITS = Set.of("适量", "少许", "一小把", "少量", "若干", "一点点", "一点");
+    private static boolean hardConflict(Recipe r, IngredientExclusions exclusions) {
+        if (exclusions.isEmpty()) return false;
+        if (exclusions.matches(r.name())) return true;
+        for (String label : r.labels()) if (exclusions.matches(label)) return true;
+        for (Food f : r.foods()) {
+            if (exclusions.matches(f.name())) return true;
+            for (String alias : f.aliases()) if (exclusions.matches(alias)) return true;
+        }
+        return false;
+    }
+
     private static boolean matches(Recipe r, String term) {
         if (term == null || term.isBlank()) return false;
         String q = canonical(term);
@@ -290,7 +344,9 @@ public final class DayPlanner {
                 case UNAVAILABLE -> "库存读取失败";
             };
             String unit = origin.get(0).unit();
-            boolean sum = unit != null && !unit.isBlank() && origin.stream().allMatch(o ->
+            boolean sum = unit != null && !unit.isBlank()
+                    && !FUZZY_UNITS.contains(IngredientExclusions.normalize(unit))
+                    && origin.stream().allMatch(o ->
                     Objects.equals(unit, o.unit()) && o.amount() != null && o.amount().signum() > 0);
             BigDecimal quantity = sum ? origin.stream().map(Origin::amount).reduce(BigDecimal.ZERO, BigDecimal::add) : null;
             out.add(new Need(id, names.get(id), stock, !existing && !ambiguous && stock != Stock.UNAVAILABLE,

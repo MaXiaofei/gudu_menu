@@ -27,10 +27,10 @@ public final class DaySource {
 
     private record Batch(List<Recipe> recipes, Map<Long,Stock> stock, boolean available) {}
 
-    private Batch batch(Collection<Long> ids, boolean lock, boolean includeStock) {
-        List<Recipe> rs = recipes.read(ids, lock).stream().map(r ->
+    private Batch batch(Collection<Long> ids, boolean lock, boolean includeStock, Set<String> forbidden) {
+        List<Recipe> rs = recipes.read(ids, lock, forbidden).stream().map(r ->
                 new Recipe(r.id(), r.name(), r.minutes(), r.labels(), r.foods().stream()
-                        .map(f -> new Food(f.id(), f.name(), f.amount(), f.unit(), f.aliases())).toList(), r.digest())).toList();
+                        .map(f -> new Food(f.id(), f.name(), f.amount(), f.unit(), f.aliases())).toList(), r.digest(), r.stepConflict())).toList();
         Set<Long> foods = new TreeSet<>();
         rs.forEach(r -> r.foods().stream().filter(f -> f.id() > 0).forEach(f -> foods.add(f.id())));
         Map<Long,Stock> levels = new TreeMap<>();
@@ -56,12 +56,14 @@ public final class DaySource {
         recipes.read(List.of(), lock);
         List<Member> ms = members.read(request.memberIds(), lock).stream().map(m ->
                 new Member(m.id(), m.allergies(), m.audiences(), m.sodiumMaxMg())).toList();
+        Set<String> forbidden = new HashSet<>(request.forbidden());
+        ms.forEach(m -> forbidden.addAll(m.allergies()));
         List<Recipe> rs = new ArrayList<>();
         Map<Long,Stock> levels = new TreeMap<>();
         boolean available = true, truncated = false;
         Set<String> rejectionReasons = new TreeSet<>();
         if (!request.candidates().isEmpty()) {
-            Batch b = batch(request.candidates(), lock, includeStock);
+            Batch b = batch(request.candidates(), lock, includeStock, forbidden);
             rs.addAll(b.recipes()); levels.putAll(b.stock()); available = b.available();
         } else {
             // 指定换菜优先读取。其余候选按可见编号分页，最多检查 200 道。
@@ -69,7 +71,7 @@ public final class DaySource {
             if (selected.size() > 20) throw new IllegalArgumentException("指定菜品过多");
             Set<Long> seen = new HashSet<>(selected);
             if (!selected.isEmpty()) {
-                Batch b = batch(selected, lock, includeStock);
+                Batch b = batch(selected, lock, includeStock, forbidden);
                 rs.addAll(b.recipes()); levels.putAll(b.stock()); available = b.available();
             }
             long after = 0;
@@ -79,7 +81,7 @@ public final class DaySource {
                 if (page.isEmpty()) break;
                 after = page.get(page.size() - 1); scanned += page.size();
                 List<Long> fresh = page.stream().filter(seen::add).toList();
-                Batch b = batch(fresh, lock, includeStock);
+                Batch b = batch(fresh, lock, includeStock, forbidden);
                 available &= b.available();
                 for (Recipe r : b.recipes()) {
                     Snapshot evidence = new Snapshot(List.of(r), b.stock(), ms, null, List.of(), b.available());

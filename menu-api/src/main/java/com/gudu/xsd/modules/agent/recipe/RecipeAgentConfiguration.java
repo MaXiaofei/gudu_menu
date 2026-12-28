@@ -21,14 +21,19 @@ import javax.sql.DataSource;
 @ConditionalOnProperty(name="gudu.recipe.day-agent",havingValue="true",matchIfMissing=false)
 class RecipeAgentConfiguration {
     @Bean
+    DayUndoGuard dayUndoGuard(@Qualifier("dataSource") DataSource ds) {
+        return new DayUndoGuard(ds);
+    }
+
+    @Bean
     RecipeAgent dayAgent(@Qualifier("dataSource") DataSource ds, MpPermissionService permissions,
                          MemberService members, DayMenus menus, DayShopping shopping,
-                         RecipeAnswers answers, Clock clock) {
+                         RecipeAnswers answers, Clock clock, DayUndoGuard guard) {
         var jdbc=new JdbcTemplate(ds);
         var gate=new RecipeGate(ds,permissions);
         var stock=new DayStockSource(jdbc);
         var source=new DaySource(new DayRecipeSource(jdbc),new DayMemberSource(members,jdbc),stock,shopping);
-        var actions=new DayActions(ds,gate,clock,source,menus,shopping);
+        var actions=new DayActions(ds,gate,clock,source,menus,shopping,guard);
         return new RecipeAgent(RecipeRouter.Strategy.DEMAND,gate,new TaskMeter(ds),source,actions,answers,stock);
     }
 }

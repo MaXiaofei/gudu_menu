@@ -42,3 +42,59 @@
 ```sh
 ./mvnw test -Dtest='MenuServiceTest,ShoppingServiceTest,CookServiceTest,Together*Test,MenuPrepServiceTest,ReviewServiceTest,RecipeAnswersTest,RecipeQuestionsTest,RecipeBudgetTest,RecipeAnswerLedgerTest,RecipeBatchBudgetTest,MealPlanAppServiceTest,MealPlanDomainTest,MealPlanSwitchPolicyTest,MealPlanOfflineDishTest,AgentOrchestratorTest,AgentSwitchPolicyTest,ActionDeskTest,ActionClaimGuardTest,ActionPickTest,PlanWeekSwitchTest,AgentReviseSwitchTest,MiniAiSwitchFlowTest,QwenFlash38EvidenceTest,QwenFlash38LedgerTest,MpPermissionServiceTest'
 ```
+
+## 三期交付后复核基线
+
+首轮基线取已推送的 `6c40602`，在隔离副本只加入主审新编的反例与正向对照。用例先在原业务实现上运行，再用同一份副本覆盖修订后的指定文件。未带入工作区其他改动。原 24 次真实请求和冻结题组均未重跑，试验命令的外部传输用本地替身。
+
+- 复现命令为 `./mvnw -s /tmp/gudu3-offline.xml -o test -Dtest='DayFlowTest,TaskMeterTest,RouteTrialTest'`。共 35 项，失败 9、错误 0、跳过 0。原始日志 `/tmp/gudu3-audit-before.log`。配料冲突、负时长和错误分组各 1 项，修改非法数量、单位、空明细各 1 项，未知用量与超额各 1 项，最后一笔结算后撤权仍能标成功 1 项。
+- 原空白食材测试用了恰好出现在菜名中的禁用词，旧版因菜名提前排除，不能证明缺证被拦。主审将这一个干扰词改为无关词，保留应排除该菜和不得采购该项的断言。按 `-Dtest=DayFlowTest#blankFoodNameIsNotUsableEvidence` 在原版独立复现，1 项失败，错误和跳过为零（`/tmp/gudu3-audit-blank.log`）。两次合计定位 10 个可击穿基线的测试方法，同一测试重复运行不累加总样本。
+- 返工中补上异写到异写、中文全角空格、最后一笔回复与批次收尾之间出现本地停止标记的对照。步骤只做保守否决，不能用新增步骤推导采购物料。承认误拒风险，明确否定、可选描述或被引述用词也可能触发排除。
+
+### 三期追加复验结果
+
+主审对照修订前失败记录和最终代码，确认实际执行副本的 8 个业务文件及 4 个测试文件均与工作区逐字节一致。低成本执行窗口只运行指定命令，未改门槛或样本。
+
+| 任务 | 最终结果 | 核对内容 |
+|---|---|---|
+| 6.1 | 基线共 10 个测试方法能捕获旧行为 | 首轮 9 个，排除菜名干扰后另确认 1 个 |
+| 6.2 | 限时、空食材名、字典分组、步骤冲突均通过 | 含零准备时间、分钟和溢出、同义异写和全角空格、保留独立菜与采购项 |
+| 6.3 | 采购修改及提交通过 | 错误数量、未知或错误分组的单位、空元素不覆盖原修订。最大合法量可预览，单位变化阻止确认，合法尾零可提交 |
+| 6.4 | 同任务预占及批次结束通过 | 已发送保留，未发释放，其他任务不受影响，超额仅计一次，关停、撤权不放行，失败可封账 |
+| 6.5 | 离线 118 项通过，本机业务库另复验 20 项通过 | 两次均零失败、零错误、零跳过。原架构守护、采购服务、问答、周餐程和开关回归包含在离线总数中 |
+
+本地隔离执行以下后端命令。临时设置文件仅包含空设置，使用本机依赖缓存。业务库复验用专用本机 MySQL（关系数据库）8.4.13 和一次性空库，按[操作说明](operations.md)设置进程变量，业务表为最小合成结构。原始日志分别为 `/tmp/gudu3-audit-after.log` 与 `/tmp/gudu3-audit-mysql.log`。
+
+```sh
+./mvnw -s /tmp/gudu3-offline.xml -o test -Dtest='DayFlowTest,DayPlannerTest,DayPairTest,RecipeRouterTest,TaskMeterTest,RecipeAgentConfigurationTest,RouteTrialTest,ShoppingServiceTest,TenantGuardTest,ArchitectureGuardTest,AlibabaStandardGuardTest,RecipeBudgetTest,RecipeAnswersTest,MealPlanDomainTest,AgentSwitchPolicyTest,MiniAiSwitchFlowTest'
+./mvnw -s /tmp/gudu3-offline.xml -o surefire:test -Dtest=DayFlowTest
+```
+
+[复验明细](evidence/follow-up.csv)按 33 个场景、三组各执行一次，与[首轮资源记录](evidence/local.csv)的第零轮逐条比对。99 条的题号、分组、是否通过、工具、交接、角色、生成、向量、重排、重试和模型费用均一致。此轮属于回归，未增加独立题数量，也未重新测定性能排名。试验为本地模拟，新增云请求、费用和未结预占均为零。
+
+## 第七组三期修复复现
+
+所有副本从 `6c40602` 的后端目录构建，仅覆盖已核对的三期改动。主审独立编写测试。已有真实模型样本和计费批次均不再运行。低成本窗口负责执行并保留日志。修复前复现基线包括第六组未提交修改。
+
+- 按 `./mvnw -s /tmp/gudu3-offline.xml -o test -Dtest='DayFlowTest,DayPlannerTest'` 执行。首次 35 项中失败 10 项。增加两项对照后，完整基线 37 项通过 26、失败 11、错误 0、跳过 0。两次重叠不相加。日志为 `/tmp/gudu3-rev-before.log` 和 `/tmp/gudu3-rev-fullbefore.log`。
+- 规划的 4 个失败覆盖模糊量词被相加、嵌入名称与空白绕过忌口、偏好慢菜挤占可行名额、大时长与跨餐保留。业务库的 7 个失败包括库存返回无效原件，空白单位、单位改名仍通过，备注改回、采购量改回、手工加项再删除，以及旧单被使用还可整单撤销。
+- 首次修改后 156 项通过，含新增的同编号不同家庭、无保护依据、过期清理、旧预览恢复及旧版控制器回归。日志 `/tmp/gudu3-rev-after.log`。追加并发和改名回滚测试后按最终副本重新计数。
+
+### 第七组最终验收
+
+最终两个执行副本包含相同的 23 个三期后端差异文件（含第六组）。主审在执行前后逐字节比对，检查两处执行报告和各测试类的原始结果。其他正在进行的开发改动没有进入副本。两次执行均只用本地依赖。第二条命令仅用于一次性回环临时空库，依照[操作说明](operations.md)另设进程环境，禁止用于共享库。
+
+```sh
+./mvnw -s /tmp/gudu3-offline.xml -o test -Dtest='DayFlowTest,DayPlannerTest,DayPairTest,RecipeRouterTest,TaskMeterTest,RecipeAgentConfigurationTest,RouteTrialTest,ShoppingServiceTest,MenuServiceTest,ShoppingControllerTest,MenuControllerTest,TenantGuardTest,ArchitectureGuardTest,AlibabaStandardGuardTest,RecipeBudgetTest,RecipeAnswersTest,MealPlanDomainTest,AgentSwitchPolicyTest,MiniAiSwitchFlowTest'
+./mvnw -s /tmp/gudu3-offline.xml -o test -Dtest=DayFlowTest
+```
+
+| 范围 | 结果 | 证据 |
+|---|---|---|
+| 相关后端离线回归 | 19 个测试类，158 通过，失败、错误、跳过均为 0 | `/tmp/gudu3-rev-final.log` |
+| 本机临时 MySQL（关系数据库）8.4.13 | 同一业务流程另跑 33 项全部通过，失败、错误、跳过均为 0。V107 至 V110 在空库连续执行两次，实例已停止，临时目录和凭据已移除 | `/tmp/gudu3-rev-mysql.log` |
+| 三策略配对回归 | 33 个场景各三组，99/99 通过，计入离线配对测试，单列明细。与第六组及首轮第零轮逐条对照，题号、组别、通过状态、工具、交接、角色、重试、模型调用与费用一致 | [本轮记录](evidence/consistency.csv)、[第六组](evidence/follow-up.csv)、[首轮](evidence/local.csv) |
+
+R6 只返回混合查询中有效原件的本家档位，隐藏行的非法值不污染其他结果。D7、D10 拦截异写、内部空白和模糊合计，覆盖两道快菜、部分解、极大分钟数及用户指定菜。D8 复验了同编号改名后的原目标、版本和修订，允许重选，旧载荷缺证不提交。D9 复验原单与追加项独立、同值写入、改动后复原、编辑回滚、编辑持锁时发起撤销、保护行缺失或过期，以及跨家庭同编号。手工服务与实际映射器使用测试事务，开关装配另由上下文测试覆盖。
+
+本轮不重排架构性能名次。单角色、固定分工、按需协作各 33 项通过，工具和交接分别为 65/0、102/69、69/36。没有新增真实模型请求、词元、费用或未结预占。二期独立组及三期真实合成选择器的历史统计不变。

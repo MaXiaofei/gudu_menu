@@ -119,6 +119,16 @@ public class MenuService extends ServiceImpl<MenuMapper, Menu> {
         dishGuard.requireNoneOffline(fresh);
     }
 
+    public interface EditListener { void menuEdited(long menuId); }
+    private EditListener editListener;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEditListener(EditListener listener) { this.editListener = listener; }
+
+    private void edited(Long id) {
+        if (editListener != null) editListener.menuEdited(id);
+    }
+
     /** 编辑与撤销共用食集主行锁。 */
     private boolean lockExisting(Long id) {
         return id != null && baseMapper.selectOne(new QueryWrapper<Menu>()
@@ -158,7 +168,8 @@ public class MenuService extends ServiceImpl<MenuMapper, Menu> {
         }
         // 显式判断：id 非 null 走 update，避免 saveOrUpdate 智能判断在
         // 某些场景错走 insert（Duplicate entry for key 'menu.PRIMARY'）
-        if (menu.getId() != null) {
+        boolean replacing = menu.getId() != null;
+        if (replacing) {
             updateById(menu);
         } else {
             save(menu);
@@ -171,6 +182,7 @@ public class MenuService extends ServiceImpl<MenuMapper, Menu> {
                 menuDishMapper.insert(md);
             }
         }
+        if (replacing) edited(menu.getId());
     }
 
     /**
@@ -197,6 +209,7 @@ public class MenuService extends ServiceImpl<MenuMapper, Menu> {
             menuDishMapper.insert(md);
             added.add(dishId);
         }
+        if (!added.isEmpty()) edited(menuId);
         return added;
     }
 
@@ -242,13 +255,17 @@ public class MenuService extends ServiceImpl<MenuMapper, Menu> {
                 .eq("menu_id", menuId).eq("dish_id", dishId));
         if (rows.isEmpty()) return false;
         String value = (note == null || note.isBlank()) ? null : note.trim();
+        boolean changed = false;
         for (MenuDish md : rows) {
+            if (java.util.Objects.equals(md.getNote(), value)) continue;
+            changed = true;
             // 用 LambdaUpdateWrapper.set 强制写 note（含 null 也要 SET，
             // updateById 默认跳过 null 字段，删除备注会失效）
             menuDishMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<MenuDish>()
                     .eq(MenuDish::getId, md.getId())
                     .set(MenuDish::getNote, value));
         }
+        if (changed) edited(menuId);
         return true;
     }
 
@@ -261,6 +278,7 @@ public class MenuService extends ServiceImpl<MenuMapper, Menu> {
         if (dishId == null || !lockExisting(menuId)) return false;
         int deleted = menuDishMapper.delete(new QueryWrapper<MenuDish>()
                 .eq("menu_id", menuId).eq("dish_id", dishId));
+        if (deleted > 0) edited(menuId);
         return deleted > 0;
     }
 

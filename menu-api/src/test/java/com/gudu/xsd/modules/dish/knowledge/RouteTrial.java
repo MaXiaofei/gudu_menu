@@ -112,6 +112,21 @@ public final class RouteTrial implements AutoCloseable {
         return run;
     }
 
+    /** A late stop or revocation can veto success, but never prevent failure accounting. */
+    void closeBatch(String run, boolean complete) {
+        if (!"RUNNING".equals(ledger.summary(run).state())) return;
+        try {
+            if (complete) guard.run();
+            ledger.finish(run,complete);
+        } catch (RuntimeException rejected) {
+            if (complete) {
+                try { ledger.finish(run,false); }
+                catch (RuntimeException cleanup) { rejected.addSuppressed(cleanup); }
+            }
+            throw rejected;
+        }
+    }
+
     Evidence runOne(String run,Request r) {
         guard.run();
         long start=System.nanoTime();
@@ -230,8 +245,8 @@ public final class RouteTrial implements AutoCloseable {
                 complete=!dev || correct==list.size();
                 System.out.println("correct="+correct+"/"+list.size());
             } finally {
-                if ("RUNNING".equals(trial.ledger.summary(id).state())) trial.ledger.finish(id,complete);
-                System.out.println(trial.ledger.summary(id));
+                try { trial.closeBatch(id,complete); }
+                finally { System.out.println(trial.ledger.summary(id)); }
             }
         } finally {TenantContextHolder.clear();}
     }

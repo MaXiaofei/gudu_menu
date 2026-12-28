@@ -93,6 +93,18 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
         this.stockLogMapper = stockLogMapper;
     }
 
+    public interface EditListener {
+        void listEdited(long listId);
+        void itemEdited(long itemId);
+    }
+    private EditListener editListener;
+
+    @Autowired(required = false)
+    public void setEditListener(EditListener listener) { this.editListener = listener; }
+
+    private void listEdited(Long id) { if (editListener != null) editListener.listEdited(id); }
+    private void itemEdited(Long id) { if (editListener != null) editListener.itemEdited(id); }
+
     private com.gudu.xsd.modules.nutrition.DayIngredientLookup dayIngredients;
     private com.gudu.xsd.modules.dict.DayPurchaseUnits dayUnits;
     private com.gudu.xsd.modules.pantry.DayPurchaseHistory dayHistory;
@@ -402,6 +414,7 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
             added++;
         }
         if (added == 0) throw new BizException("所选食材已在采购清单中");
+        if (!rows.isEmpty()) listEdited(listId);
         return listId;
     }
 
@@ -477,10 +490,11 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
     public void renameList(Long listId, String name) {
         if (listId == null) throw new BizException("采购清单 id 不能为空");
         if (name == null || name.isBlank()) throw new BizException("清单名不能为空");
-        ShoppingList list = getById(listId);
+        ShoppingList list = editListener == null ? getById(listId) : lockList(listId);
         if (list == null) throw new BizException("采购清单不存在");
+        if (editListener != null && java.util.Objects.equals(list.getName(), name.trim())) return;
         list.setName(name.trim());
-        updateById(list);
+        if (updateById(list) && editListener != null) listEdited(listId);
     }
 
     /** 分页查采购清单（后台管理，不含 items，按创建时间倒序）。 */
@@ -494,9 +508,13 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
     public void updatePurchase(Long itemId, BigDecimal purchaseAmount, Long purchaseUnitId) {
         ShoppingItem it = lockItem(itemId);
         if (it == null) return;
+        boolean amountChanged = purchaseAmount != null && (it.getPurchaseAmount() == null
+                || purchaseAmount.compareTo(it.getPurchaseAmount()) != 0);
+        boolean unitChanged = purchaseUnitId != null && !java.util.Objects.equals(purchaseUnitId, it.getPurchaseUnitId());
         it.setPurchaseAmount(purchaseAmount);
         it.setPurchaseUnitId(purchaseUnitId);
-        itemMapper.updateById(it);
+        if (itemMapper.updateById(it) > 0 && editListener != null && (amountChanged || unitChanged))
+            itemEdited(itemId);
     }
 
     /**
@@ -540,6 +558,7 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
             item.setPurchaseCategoryId(purchaseCategoryId);
         }
         itemMapper.insert(item);
+        listEdited(listId);
         return item.getId();
     }
 
@@ -729,9 +748,34 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
         return new DayShopping.Snapshot(listId, state, items);
     }
 
+    /** 选择与提交共用采购量和单位校验，空列表可用于清空选择。 */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<Long,String> dayValidateLines(List<DayShopping.Line> lines) {
+        com.gudu.xsd.common.tenant.TenantContextHolder.requireFamilyId();
+        if (lines == null) throw new BizException("采购选择无效");
+        java.util.Set<Long> requested = new java.util.HashSet<>();
+        java.util.Set<Long> unitIds = new java.util.TreeSet<>();
+        for (DayShopping.Line line : lines) {
+            if (line == null || line.ingredientId() <= 0 || !requested.add(line.ingredientId()))
+                throw new BizException("采购食材无效或重复");
+            if ((line.amount() == null) != (line.unitId() == null))
+                throw new BizException("采购量与单位须同时填写");
+            if (line.amount() != null) {
+                BigDecimal amount = line.amount();
+                if (line.unitId() <= 0 || amount.signum() <= 0
+                        || (long) amount.precision() - amount.scale() > 8
+                        || (amount.scale() > 2 && amount.stripTrailingZeros().scale() > 2))
+                    throw new BizException("采购量或单位无效");
+                unitIds.add(line.unitId());
+            }
+        }
+        return dayUnits.names(unitIds);
+    }
+
     /** 仅追加经过验证的食材；目标为空时建立独立清单。 */
     @Transactional(rollbackFor = Exception.class)
-    public DayShopping.Receipt dayAppend(Long targetId, List<DayShopping.Line> lines, LocalDate plannedDate) {
+    public DayShopping.Receipt dayAppend(Long targetId, List<DayShopping.Line> lines, LocalDate plannedDate,
+                                          Map<Long,String> expectedUnits) {
         com.gudu.xsd.common.tenant.TenantContextHolder.requireFamilyId();
         if (plannedDate == null) throw new BizException("规划日期无效");
         if (lines == null || lines.isEmpty()) throw new BizException("请选择采购项");
@@ -740,26 +784,14 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
                 .filter(it -> it.purchased() == null || it.purchased() == 0)
                 .map(DayShopping.Item::ingredientId).filter(Objects::nonNull)
                 .collect(Collectors.toSet());
-        java.util.Set<Long> requested = new java.util.HashSet<>();
-        Map<Long, Ingredient> ingredients = new HashMap<>();
-        java.util.Set<Long> unitIds = new java.util.TreeSet<>();
-        for (DayShopping.Line line : lines) {
-            if (line == null || line.ingredientId() <= 0 || !requested.add(line.ingredientId()))
-                throw new BizException("采购食材无效或重复");
-            if (existing.contains(line.ingredientId()))
-                throw new BizException(BizException.CONFLICT, "采购清单已变化，请重新核对");
-            if ((line.amount() == null) != (line.unitId() == null))
-                throw new BizException("采购量与单位须同时填写");
-            if (line.amount() != null) {
-                try {
-                    BigDecimal amount = line.amount().setScale(2, java.math.RoundingMode.UNNECESSARY);
-                    if (amount.signum() <= 0 || amount.precision() > 10) throw new ArithmeticException();
-                } catch (ArithmeticException ex) { throw new BizException("采购量无效"); }
-                unitIds.add(line.unitId());
-            }
-        }
-        if (!dayUnits.valid(unitIds)) throw new BizException("采购单位无效");
-        ingredients.putAll(dayIngredients.lockVisible(requested));
+        Map<Long,String> units = dayValidateLines(lines);
+        if (expectedUnits == null || !units.equals(expectedUnits))
+            throw new BizException(BizException.CONFLICT, "采购单位已变化，请重新核对");
+        java.util.Set<Long> requested = lines.stream().map(DayShopping.Line::ingredientId)
+                .collect(Collectors.toSet());
+        if (requested.stream().anyMatch(existing::contains))
+            throw new BizException(BizException.CONFLICT, "采购清单已变化，请重新核对");
+        Map<Long, Ingredient> ingredients = dayIngredients.lockVisible(requested);
         if (ingredients.size() != requested.size()) throw BizException.notFound("食材不存在");
         Long listId = targetId;
         if (listId == null) {
@@ -783,6 +815,7 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
             itemMapper.insert(item);
             added.add(item.getId());
         }
+        if (targetId != null) listEdited(targetId);
         DayShopping.Snapshot after = dayRead(listId, true);
         java.util.Set<Long> addedSet = new java.util.HashSet<>(added);
         // 回执只保存本次新增项，其他人的采购内容仅保留摘要。

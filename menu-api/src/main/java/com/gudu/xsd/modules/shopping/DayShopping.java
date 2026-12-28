@@ -22,8 +22,13 @@ public class DayShopping {
         return shopping.dayRead(targetListId, lock);
     }
 
-    public Receipt append(Long targetListId, List<Line> lines, java.time.LocalDate plannedDate) {
-        return shopping.dayAppend(targetListId, lines, plannedDate);
+    public java.util.Map<Long,String> validateLines(List<Line> lines) {
+        return shopping.dayValidateLines(lines);
+    }
+
+    public Receipt append(Long targetListId, List<Line> lines, java.time.LocalDate plannedDate,
+                          java.util.Map<Long,String> expectedUnits) {
+        return shopping.dayAppend(targetListId, lines, plannedDate, expectedUnits);
     }
 
     public java.util.Set<Long> elsewhere(Long targetId, java.util.Collection<Long> ingredientIds) {

@@ -115,4 +115,49 @@ class TaskMeterTest {
         TenantContextHolder.runAs(new TenantContext(2L,2L,3L,"OWNER"),()->assertThrows(Denied.class,()->meter.stats(t)));
         TenantContextHolder.callAsSystem(()->assertThrows(Denied.class,()->meter.stats(t)));
     }
+
+    @Test void unknownUsageReleasesOnlyUnsentSiblingsAndNeverResumes() {
+        var task=start(Budget.COMPLEX);
+        var pending=reserve(task,120,10,false,"pending");
+        var inflight=reserve(task,70,4,false,"inflight");
+        var failed=reserve(task,100,10,false,"lost");
+        var other=meter.open(new Key(1,2,3,"independent"),"1".repeat(64),"FIXED",Budget.NORMAL);
+        var untouched=reserve(other,50,5,false,"pending");
+        assertTrue(meter.sent(inflight,()->{}));
+        assertTrue(meter.sent(failed,()->{}));
+        meter.unknown(failed);
+        meter.unknown(failed);
+        var stats=new TaskMeter(ds).stats(task);
+        assertEquals("UNKNOWN",stats.state());
+        assertEquals(2,stats.pending());
+        assertEquals(170L*800+14L*2700,stats.reservedCost());
+        assertEquals(2,stats.generations());
+        assertEquals(1,meter.stats(other).pending());
+        assertThrows(Denied.class,()->meter.sent(pending,()->fail("冻结后发送")));
+        meter.settle(inflight,50,3);
+        meter.settle(failed,45,5);
+        assertEquals(0,meter.stats(task).pending());
+        assertEquals(95L*800+8L*2700,meter.stats(task).cost());
+        assertThrows(Denied.class,()->reserve(task,2,1,false,"again"));
+        assertTrue(meter.sent(untouched,()->{}));
+        meter.settle(untouched,2,1);
+    }
+
+    @Test void overageSettlesOnceAndCancelsOutstandingClaimsInEveryModelKind() {
+        var task=start(Budget.COMPLEX);
+        var sent=reserve(task,20,3,false,"call");
+        meter.claim(task,ModelKind.EMBEDDING,"test",100,0,150,0,false,"vector");
+        meter.claim(task,ModelKind.RERANK,"test",100,0,150,0,false,"rank");
+        assertTrue(meter.sent(sent,()->{}));
+        meter.settle(sent,21,3);
+        meter.settle(sent,21,3);
+        var stats=meter.stats(task);
+        assertEquals("STOPPED",stats.state());
+        assertEquals("USAGE_EXCEEDED",stats.reason());
+        assertEquals(0,stats.pending());
+        assertEquals(0,stats.reservedCost());
+        assertEquals(21L*800+3L*2700,stats.cost());
+        assertEquals(0,stats.embeddings()+stats.reranks());
+        assertThrows(Denied.class,()->reserve(task,1,1,false,"again"));
+    }
 }

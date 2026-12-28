@@ -1,6 +1,7 @@
 package com.gudu.xsd.modules.dish.knowledge;
 
 import com.gudu.xsd.common.tenant.TenantContext;
+import com.gudu.xsd.modules.nutrition.domain.service.IngredientExclusions;
 import com.gudu.xsd.common.tenant.TenantContextHolder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -17,7 +18,10 @@ public final class DayRecipeSource {
         public Food { aliases = List.copyOf(aliases); }
     }
     public record Source(long id, String name, Integer minutes, List<String> labels,
-                         List<Food> foods, String digest) {
+                         List<Food> foods, String digest, boolean stepConflict) {
+        public Source(long id, String name, Integer minutes, List<String> labels, List<Food> foods, String digest) {
+            this(id, name, minutes, labels, foods, digest, false);
+        }
         public Source { labels = List.copyOf(labels); foods = List.copyOf(foods); }
     }
 
@@ -25,6 +29,10 @@ public final class DayRecipeSource {
     public DayRecipeSource(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     public List<Source> read(Collection<Long> requested, boolean lock) {
+        return read(requested, lock, Set.of());
+    }
+
+    public List<Source> read(Collection<Long> requested, boolean lock, Set<String> forbidden) {
         if (lock && !TransactionSynchronizationManager.isActualTransactionActive())
             throw new IllegalStateException("锁定菜谱需要事务");
         TenantContext ctx = TenantContextHolder.get();
@@ -84,6 +92,7 @@ public final class DayRecipeSource {
                             .add(row.get("alias").toString());
             }
         }
+        IngredientExclusions blocked = IngredientExclusions.of(forbidden);
         List<Source> out = new ArrayList<>();
         for (Head h : heads) {
             List<String> labels = new ArrayList<>();
@@ -93,12 +102,20 @@ public final class DayRecipeSource {
             for (var rel : rels) if (number(rel.get("dish_id")) == h.id()) {
                 evidence.add(rel);
                 var d = dicts.get(number(rel.get("dict_id")));
-                if (d != null && d.get("name") != null) {
+                String relType = Objects.toString(rel.get("rel_type"), "");
+                if (d != null && Set.of("cuisine", "tag", "category").contains(relType)
+                        && relType.equals(d.get("dict_group")) && d.get("name") != null) {
                     labels.add(d.get("name").toString());
                     evidence.add(d);
                 }
             }
-            for (var step : steps) if (number(step.get("dish_id")) == h.id()) evidence.add(step);
+            boolean stepConflict = false;
+            for (var step : steps) if (number(step.get("dish_id")) == h.id()) {
+                evidence.add(step);
+                if (!stepConflict && !blocked.isEmpty()) {
+                    stepConflict = blocked.matches(Objects.toString(step.get("text"), ""));
+                }
+            }
             for (var line : lines) if (number(line.get("dish_id")) == h.id()) {
                 evidence.add(line);
                 long id = number(line.get("ingredient_id"));
@@ -118,8 +135,12 @@ public final class DayRecipeSource {
                         unitName, aliases.getOrDefault(id, List.of())));
                 if (allowed) evidence.add(aliases.getOrDefault(id, List.of()));
             }
-            Integer minutes = h.prep() == null || h.cook() == null ? null : h.prep() + h.cook();
-            out.add(new Source(h.id(), h.name(), minutes, labels, foods, digest(evidence)));
+            Integer minutes = null;
+            if (h.prep() != null && h.cook() != null && h.prep() >= 0 && h.cook() >= 0) {
+                long total = (long) h.prep() + h.cook();
+                if (total <= Integer.MAX_VALUE) minutes = (int) total;
+            }
+            out.add(new Source(h.id(), h.name(), minutes, labels, foods, digest(evidence), stepConflict));
         }
         return List.copyOf(out);
     }

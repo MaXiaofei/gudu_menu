@@ -15,9 +15,9 @@ import static org.mockito.Mockito.*;
 class RecipeAgentConfigurationTest {
     @Test void noActivationOrSideEffectByDefault() {
         var context=new ApplicationContextRunner().withUserConfiguration(RecipeAgentConfiguration.class);
-        context.run(c->assertThat(c).hasNotFailed().doesNotHaveBean(RecipeAgent.class));
+        context.run(c->assertThat(c).hasNotFailed().doesNotHaveBean(RecipeAgent.class).doesNotHaveBean(DayUndoGuard.class));
         context.withPropertyValues("gudu.recipe.day-agent=false")
-                .run(c->assertThat(c).hasNotFailed().doesNotHaveBean(RecipeAgent.class));
+                .run(c->assertThat(c).hasNotFailed().doesNotHaveBean(RecipeAgent.class).doesNotHaveBean(DayUndoGuard.class));
         var source=mock(DataSource.class);
         var answers=mock(RecipeAnswers.class);
         context.withPropertyValues("gudu.recipe.day-agent=true")
@@ -33,7 +33,9 @@ class RecipeAgentConfigurationTest {
                     beans.registerSingleton("answers",answers);
                     beans.registerSingleton("clock",Clock.systemUTC());
                 })
-                .run(c->assertThat(c).hasNotFailed().hasSingleBean(RecipeAgent.class));
+                .run(c->assertThat(c).hasNotFailed().hasSingleBean(RecipeAgent.class)
+                        .hasSingleBean(com.gudu.xsd.modules.menu.MenuService.EditListener.class)
+                        .hasSingleBean(com.gudu.xsd.modules.shopping.ShoppingService.EditListener.class));
         verifyNoInteractions(source,answers);
     }
 }

@@ -262,7 +262,10 @@ public final class TaskMeter {
             jdbc.update("UPDATE recipe_task_attempt SET state='SETTLED',input_actual=?,output_actual=?"
                     + " WHERE id=? AND task_id=? AND " + SCOPE, actualInput, actualOutput, claim.id,
                     claim.taskId, k.familyId(), k.accountId(), k.memberId());
-            if (actualInput > a.in || actualOutput > a.out) setState(task(claim), "STOPPED", "USAGE_EXCEEDED");
+            if (actualInput > a.in || actualOutput > a.out) {
+                setState(task(claim), "STOPPED", "USAGE_EXCEEDED");
+                releaseReserved(task(claim));
+            }
             return null;
         });
     }
@@ -275,6 +278,7 @@ public final class TaskMeter {
             if (!a.state.equals("SENT")) throw new Denied("NOT_SENT");
             updateState(claim, "UNKNOWN");
             setState(task(claim), "UNKNOWN", "USAGE_UNKNOWN");
+            releaseReserved(task(claim));
             return null;
         });
     }
@@ -300,6 +304,13 @@ public final class TaskMeter {
         Key k = task.key;
         jdbc.update("UPDATE recipe_task SET state=?,reason=? WHERE id=? AND " + SCOPE,
                 state, reason, task.id, k.familyId(), k.accountId(), k.memberId());
+    }
+
+    /** Called under the task lock. Sent and unknown reservations remain for reconciliation. */
+    private void releaseReserved(Task task) {
+        Key k = task.key;
+        jdbc.update("UPDATE recipe_task_attempt SET state='RELEASED' WHERE task_id=? AND "
+                + SCOPE + " AND state='RESERVED'", task.id, k.familyId(), k.accountId(), k.memberId());
     }
 
     /** Stops dispatch and releases only known-unsent reservations. In-flight calls remain reserved. */

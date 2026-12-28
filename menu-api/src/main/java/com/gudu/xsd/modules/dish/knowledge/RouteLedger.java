@@ -233,6 +233,7 @@ final class RouteLedger {
             if (!"RUNNING".equals(state(run))) throw new IllegalStateException("BATCH_CLOSED");
             if (success && (pending != 0 || settled != expected || total != expected))
                 throw new IllegalStateException("INCOMPLETE");
+            if (success) requireCurrent(run);
             db.sql.update("update recipe_route_run set state=? where run_id=?",success ? "SUCCESS" : "FAILED",run);
             return null;
         });

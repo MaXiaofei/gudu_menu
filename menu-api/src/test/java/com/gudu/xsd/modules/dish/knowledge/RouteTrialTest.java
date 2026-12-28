@@ -146,4 +146,43 @@ class RouteTrialTest {
             assertEquals(RouteTrial.HOLD,t.ledger.summary(run).held());
         }
     }
+
+    @Test void cannotApproveAfterLastSettlementLosesAuthority() throws Exception {
+        for (boolean revoke:List.of(true,false)) {
+            try (var t=new RouteTrial(RouteTrial.memory(),body->response("{\"ids\":[]}"),()->{})) {
+                var list=t.plan(true);
+                var run=t.start(true,list,UUID.randomUUID().toString());
+                for (var r:list) t.runOne(run,r);
+                if (revoke) t.db.sql.update("delete from recipe_cloud_grant where purpose='ROUTE_EVAL'");
+                else t.db.sql.update("insert into sys_switch_log(switch_key,enabled) values ('agent.chat.enabled.mp',0),('agent.chat.enabled.mp',1)");
+                assertThrows(IllegalStateException.class,()->t.ledger.finish(run,true));
+                if ("RUNNING".equals(t.ledger.summary(run).state())) t.ledger.finish(run,false);
+                var summary=t.ledger.summary(run);
+                assertEquals("FAILED",summary.state());
+                assertEquals(6,summary.settled());
+                assertEquals(6*93500L,summary.cost());
+                assertEquals(0,summary.held());
+                assertThrows(RuntimeException.class,()->t.start(false,t.plan(false),UUID.randomUUID().toString()));
+            }
+        }
+    }
+
+    @Test void runnerClosesFailedEvenIfStopArrivesAfterFinalReply() throws Exception {
+        var stopped=new AtomicBoolean();
+        try (var t=new RouteTrial(RouteTrial.memory(),body->response("{\"ids\":[]}"),
+                ()->{if (stopped.get()) throw new IllegalStateException("paused");})) {
+            var list=t.plan(true);
+            var run=t.start(true,list,UUID.randomUUID().toString());
+            for (var r:list) t.runOne(run,r);
+            stopped.set(true);
+            assertThrows(IllegalStateException.class,()->t.closeBatch(run,true));
+            var summary=t.ledger.summary(run);
+            assertEquals("FAILED",summary.state());
+            assertEquals(6,summary.sent());
+            assertEquals(6,summary.settled());
+            assertEquals(0,summary.held());
+            t.closeBatch(run,false);
+            assertEquals(summary,t.ledger.summary(run));
+        }
+    }
 }

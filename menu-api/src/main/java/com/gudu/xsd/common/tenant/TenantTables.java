@@ -17,7 +17,7 @@ public final class TenantTables {
     public static final String COLUMN = "family_id";
 
     public static final Set<String> TABLES = Set.of(
-            "recipe_task", "recipe_task_attempt", "recipe_day_action", "recipe_day_target",
+            "recipe_task", "recipe_task_attempt", "recipe_day_action", "recipe_day_target", "recipe_day_undo_guard",
             "member",
             "menu", "menu_dish", "menu_prep_status", "menu_activity", "menu_invite", "menu_join",
             "menu_cook_usage", "menu_template",

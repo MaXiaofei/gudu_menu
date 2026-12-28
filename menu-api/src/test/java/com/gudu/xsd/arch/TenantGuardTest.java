@@ -35,6 +35,8 @@ class TenantGuardTest {
             "com.gudu.xsd.modules.agent.recipe.RecipeGate",
             "com.gudu.xsd.modules.agent.recipe.TaskMeter",
             "com.gudu.xsd.modules.agent.recipe.DayActions",
+            // 只按当前家庭登记、清理及消费短期对象保护行，撤销另核对任务和到期点。
+            "com.gudu.xsd.modules.agent.recipe.DayUndoGuard",
             "com.gudu.xsd.modules.agent.recipe.RecipeAgentConfiguration",
             "com.gudu.xsd.modules.dish.knowledge.DayRecipeSource",
             "com.gudu.xsd.modules.member.DayMemberSource",
