@@ -85,7 +85,7 @@ final class SemanticTrial implements RecipeAnswers.SemanticPicker {
             ledger.settle(ticket, -1, -1);
             return List.of();
         }
-        if (!ledger.settle(ticket, reply.input(), reply.output()) || !ledger.allowed()
+        if (!ledger.settle(ticket, reply.input(), reply.output()) || !ledger.deliverable(ticket)
                 || !valid(current) || reply.relation() == null || reply.ids() == null) return List.of();
         relations.put(task, reply.relation());
         var positions = reply.ids().stream().map(id -> id - base + 1).sorted().toList();

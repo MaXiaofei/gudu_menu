@@ -54,7 +54,8 @@ final class RecipeReranker {
             ledger.settle(ticket, -1, -1);
             return Set.of();
         }
-        if (!ledger.settle(ticket, reply.input(), 0) || !ledger.allowed() || !current.getAsBoolean())
+        if (!ledger.settle(ticket, reply.input(), 0) || !current.getAsBoolean()
+                || !ledger.deliverable(ticket))
             return Set.of();
         return policy.select(ids, reply.scores());
     }

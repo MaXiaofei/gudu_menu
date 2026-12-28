@@ -129,7 +129,7 @@ final class QwenJointTrial implements AutoCloseable {
         var response = send(sample,true,true,QwenRerank.body(sample.action(),sample.steps()),transport);
         var reply = QwenRerank.parse(200,response.body(),2);
         if (reply.scores()==null) failure = reply.input()<0 ? "USAGE" : "RANK_STRUCTURE";
-        if (!store.ledger().settle(response.ticket(),reply.input(),0) || !enabled() || reply.scores()==null)
+        if (!store.ledger().settle(response.ticket(),reply.input(),0) || !store.ledger().deliverable(response.ticket()) || !enabled() || reply.scores()==null)
             throw new IllegalStateException("重排协议或用量异常");
         return new Ranking(reply.scores(),elapsed(start),reply.input());
     }
@@ -147,7 +147,7 @@ final class QwenJointTrial implements AutoCloseable {
         var response = send(sample,false,policy!=null,body,transport);
         var reply = QwenEvidence.parseSemantic(200,response.body(),allowed);
         if (reply.issue()!=null) failure = reply.issue().name();
-        if (!store.ledger().settle(response.ticket(),reply.input(),reply.output()) || !enabled()
+        if (!store.ledger().settle(response.ticket(),reply.input(),reply.output()) || !store.ledger().deliverable(response.ticket()) || !enabled()
                 || reply.relation()==null || reply.ids()==null) throw new IllegalStateException("生成协议或用量异常");
         var selected = reply.ids().stream().map(i -> i-ids.firstKey()+1).sorted().toList();
         return new Pick(reply.relation(),selected,sample.expected().equals(selected),elapsed(start),reply.input(),reply.output());

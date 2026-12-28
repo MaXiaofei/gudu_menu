@@ -62,6 +62,18 @@ class RecipeBudget {
         return db.fresh(() -> MiniRecipeGate.enabled(db.sql));
     }
 
+    long shutdownEpoch() {
+        return db.fresh(db::shutdownEpoch);
+    }
+
+    boolean sameEpoch(long epoch) {
+        try {
+            return shutdownEpoch() == epoch;
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
     private boolean configured(Permit permit) {
         return options.ready() && options.isolated == (permit.purpose() == Purpose.EVAL);
     }

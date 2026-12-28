@@ -111,6 +111,7 @@ final class QwenAnswerTrial implements AutoCloseable {
                     new FileSystemResource("sql/V106__recipe_answer_attempt.sql")).execute(ds);
             // 本地内存兼容库不执行 V105 的动态建表语句，仅补齐记账所需字段。
             db.sql.execute("alter table recipe_charge add column if not exists cancelled boolean default false not null");
+            db.sql.execute("create table if not exists sys_switch_log(id bigint auto_increment primary key,switch_key varchar(96),enabled int)");
             db.sql.execute("create table if not exists sys_switch(switch_key varchar(96) primary key,enabled int)");
             var options = new RecipeOptions();
             options.enabled = true;
@@ -282,7 +283,7 @@ final class QwenAnswerTrial implements AutoCloseable {
             in += reply.input();
             out += reply.output();
             cost += 200L * reply.input() + 800L * reply.output() - ATTEMPT;
-            if (!enabled()) {
+            if (!ledger.deliverable(ticket) || !enabled()) {
                 outcome = "PAUSED";
                 break;
             }

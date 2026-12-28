@@ -237,9 +237,11 @@ public class RecipeLookup {
                 if (ids.size() < 32) break;
                 after = ids.get(ids.size() - 1);
             }
+            Long semanticEpoch = null;
             if (online() && selection.needsCandidates()) {
                 try {
-                    semantic(q, k, difficulty, minutes, selection);
+                    semanticEpoch = budget.shutdownEpoch();
+                    semantic(q, k, difficulty, minutes, selection, semanticEpoch);
                 } catch (RuntimeException ignored) {
                     unavailable = true;
                 }
@@ -275,6 +277,11 @@ public class RecipeLookup {
             if (!Objects.equals(identity, TenantContextHolder.current().orElse(null)))
                 return new Search(Status.MISSING, List.of());
             if (!identityValid(identity)) return new Search(Status.MISSING, List.of());
+            // 保留可直接核对的原文，丢弃分页期间关停过的语义候选。
+            if (semanticEpoch != null && !budget.sameEpoch(semanticEpoch)) {
+                selection.best.values().removeIf(match -> match.evidence().isEmpty());
+                unavailable = true;
+            }
             return selection.finish(visible, unavailable);
         } catch (RuntimeException e) {
             return new Search(Status.UNAVAILABLE, List.of());
@@ -475,7 +482,7 @@ public class RecipeLookup {
     }
 
     private void semantic(
-            String q, int k, Integer difficulty, Integer minutes, Selection selection) {
+            String q, int k, Integer difficulty, Integer minutes, Selection selection, long epoch) {
         var identity = TenantContextHolder.current().orElse(null);
         Long family = catalog.family();
         long version = family == null || access == null ? -1 : access.activeVersion(family);
@@ -490,7 +497,7 @@ public class RecipeLookup {
                         q,
                         permit,
                         () ->
-                                identityValid(identity)
+                                budget.sameEpoch(epoch) && identityValid(identity)
                                         && eligible(family, version)
                                         && (family != null
                                                 || access.released(null, 0)
@@ -500,6 +507,7 @@ public class RecipeLookup {
         Map<Long, Match> matches = new HashMap<>();
         int page = Math.max(16, k);
         for (int skip = 0; matches.size() < k; skip += page) {
+            if (!budget.sameEpoch(epoch)) return;
             var hits =
                     index.nearestV2(
                             v, family, version, publicReleased, difficulty, minutes, page, skip);

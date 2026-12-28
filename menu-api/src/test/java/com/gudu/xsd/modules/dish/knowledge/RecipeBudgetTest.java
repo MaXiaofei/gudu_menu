@@ -148,4 +148,48 @@ class RecipeBudgetTest extends KnowledgeFixture {
         assertThat(sum("spent")).isEqualTo(450);
         verify(client).send(any());
     }
+    @Test
+    void lowerLimitAfterHoldStopsDispatch() throws Exception {
+        when(client.send(any())).thenReturn(new BailianClient.Reply(200, 2, new float[]{1}));
+        assertThatThrownBy(() -> gateway.embed("降额", permit, () -> {
+            if (sum("reserved") > 0) options.monthly = new BigDecimal("0.0001");
+            return true;
+        }, new CloudVectors.Usage(Long.MAX_VALUE))).isInstanceOf(CloudVectors.Failure.class);
+        verify(client, never()).send(any());
+        assertThat(sum("reserved")).isZero();
+        assertThat(sum("spent")).isZero();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {200, 429})
+    void reopenedSwitchDoesNotReviveOldAttempt(int status) throws Exception {
+        when(client.send(any())).thenAnswer(call -> {
+            db.sql.update("insert into sys_switch_log(switch_key,enabled) values ('ai.master.enabled.mp',0),('ai.master.enabled.mp',1)");
+            return new BailianClient.Reply(status, 2, new float[]{1});
+        });
+        assertThatThrownBy(() -> gateway.embed("旧任务", permit, () -> true,
+                new CloudVectors.Usage(Long.MAX_VALUE))).isInstanceOf(CloudVectors.Failure.class);
+        verify(client, times(1)).send(any());
+        assertThat(sum("reserved")).isZero();
+        assertThat(sum("spent")).isEqualTo(status == 200 ? 300 : 0);
+    }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"frozen", "daily", "date", "log"})
+    void dispatchRechecksAfterReservation(String problem) throws Exception {
+        assertThatThrownBy(() -> gateway.embed("检查预占", permit, () -> {
+            if (sum("reserved") > 0) {
+                switch (problem) {
+                    case "frozen" -> db.sql.update("update recipe_month set blocked=1");
+                    case "daily" -> options.daily = new BigDecimal("0.0001");
+                    case "date" -> db.sql.update("update recipe_charge set billed_on='2001-01-01'");
+                    case "log" -> db.sql.execute("drop table sys_switch_log");
+                }
+            }
+            return true;
+        }, new CloudVectors.Usage(Long.MAX_VALUE))).isInstanceOf(CloudVectors.Failure.class);
+        verify(client, never()).send(any());
+        assertThat(sum("reserved")).isZero();
+        assertThat(db.sql.queryForObject("select count(*) from recipe_charge where cancelled=true and actual=0",
+                Integer.class)).isEqualTo(1);
+    }
 }

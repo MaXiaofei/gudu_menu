@@ -702,9 +702,10 @@ public class RecipeMigration {
     private void execute(Batch b, Item i, String owner) {
         long id = i.dish(), version = b.version();
         try {
+            long epoch = budget.shutdownEpoch();
             Recipe r = catalog.maintenance(id);
             if (r == null || !Objects.equals(r.family(), b.family())) {
-                invalidate(b, i, owner);
+                invalidate(b, i, owner, epoch);
                 return;
             }
             if (!r.digestV2(version).equals(i.source())
@@ -717,7 +718,8 @@ public class RecipeMigration {
             var rev = state.get(id);
             BooleanSupplier valid =
                     () ->
-                            worker.renew(owner)
+                            budget.sameEpoch(epoch)
+                                    && worker.renew(owner)
                                     && "RUNNING".equals(batch(b.id()).status())
                                     && permitted(b.family(), version)
                                     && sameSource(id, r, version)
@@ -759,7 +761,8 @@ public class RecipeMigration {
                             ? 1
                             : db.fresh(
                                     () -> {
-                                        if (!worker.renew(owner)
+                                        if (!budget.sameEpoch(epoch)
+                                                || !worker.renew(owner)
                                                 || !permitted(b.family(), version)
                                                 || !sameSource(id, r, version)
                                                 || !"RUNNING".equals(batch(b.id()).status()))
@@ -820,13 +823,18 @@ public class RecipeMigration {
     }
 
     private void invalidate(Batch b, Item i, String owner) {
+        invalidate(b, i, owner, budget.shutdownEpoch());
+    }
+
+    private void invalidate(Batch b, Item i, String owner, long epoch) {
         long id = i.dish();
         var snap = index.snapshot(id);
         var m = snap.mark();
         BooleanSupplier valid =
                 () -> {
                     var current = catalog.maintenance(id);
-                    return worker.renew(owner)
+                    return budget.sameEpoch(epoch)
+                            && worker.renew(owner)
                             && (current == null || !Objects.equals(current.family(), b.family()));
                 };
         if (!valid.getAsBoolean()) throw new CloudVectors.Failure("STALE");

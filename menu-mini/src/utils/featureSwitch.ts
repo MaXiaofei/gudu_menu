@@ -271,20 +271,22 @@ export async function loadFeatureSwitches(): Promise<void> {
       if (timer) clearTimeout(timer)
     }
     if (seq !== loadSeq) return // 过期响应
-    featureState.aiMaster = r?.aiMaster === true
+    // 空响应沿用网络失败路径，避免把缺失的普通入口误当作默认开启。
+    if (!r || typeof r !== 'object' || Array.isArray(r) ||
+      !(['aiMaster', ...AI_NAMES, ...ENTRY_NAMES] as const).some((key) => typeof r[key] === 'boolean')) {
+      throw new Error('开关状态无效')
+    }
+    featureState.aiMaster = r.aiMaster === true
     featureStatus.agentChat = r?.agentChat === true
     featureStatus.cookAsk = r?.cookAsk === true
     featureStatus.vision = r?.vision === true
     featureStatus.mealPlan = r?.mealPlan === true
     featureStatus.estimate = r?.estimate === true
     featureStatus.postText = r?.postText === true
-    entryStatus.recipeWrite = r?.recipeWrite !== false
-    entryStatus.dishDrafts = r?.dishDrafts !== false
-    entryStatus.shoppingShare = r?.shoppingShare !== false
-    entryStatus.review = r?.review !== false
-    entryStatus.share = r?.share !== false
-    entryStatus.together = r?.together !== false
-    entryStatus.familyInvite = r?.familyInvite !== false
+    for (const key of ENTRY_NAMES) {
+      const value = r[key]
+      if (typeof value === 'boolean') entryStatus[key] = value
+    }
     featureState.known = true
     featureState.verified = typeof r?.aiMaster === 'boolean'
     featureState.failed = !featureState.verified

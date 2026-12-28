@@ -2,9 +2,6 @@ package com.gudu.xsd.modules.dish.knowledge;
 
 import java.time.*;
 import java.util.*;
-import com.gudu.xsd.modules.featureswitch.application.FeatureSwitchAppService;
-import com.gudu.xsd.modules.featureswitch.domain.model.FeatureKey;
-import com.gudu.xsd.modules.featureswitch.domain.model.Platform;
 
 /** 隔离评测独立批次。发送边界复用调用方业务库事务。 */
 final class RouteLedger {
@@ -28,15 +25,6 @@ final class RouteLedger {
                 Integer.class, clock.millis()) == 1;
     }
 
-    private long epoch() {
-        var events = db.sql.queryForList("""
-                select id from sys_switch_log where switch_key in (?,?) and enabled=0
-                order by id desc limit 1
-                """, Long.class, FeatureSwitchAppService.MINI_AI_MASTER,
-                FeatureKey.AGENT_CHAT.key(Platform.MP));
-        return events.isEmpty() ? 0 : events.get(0);
-    }
-
     private long expiry(String purpose) {
         return db.sql.queryForObject("select expires_at from recipe_cloud_grant where purpose=? and subject_id=0",
                 Long.class,purpose);
@@ -48,7 +36,7 @@ final class RouteLedger {
         var valid = db.sql.queryForObject("""
                 select count(*) from recipe_route_run where run_id=? and switch_epoch=?
                 and eval_expiry=? and route_expiry=? and fingerprint=?
-                """, Integer.class,run,epoch(),expiry("EVAL"),expiry("ROUTE_EVAL"),db.identity());
+                """, Integer.class,run,db.shutdownEpoch(),expiry("EVAL"),expiry("ROUTE_EVAL"),db.identity());
         if (valid != 1) throw new IllegalStateException("AUTHORIZATION_CHANGED");
     }
 
@@ -82,7 +70,7 @@ final class RouteLedger {
                 if (!states.equals(List.of("SUCCESS"))) throw new IllegalStateException("DEV_INCOMPLETE");
             }
             db.sql.update("insert into recipe_route_run(run_id,phase,fingerprint,max_attempts,switch_epoch,eval_expiry,route_expiry,state) values(?,?,?,?,?,?,?,'RUNNING')",
-                    run, phase, fingerprint, attempts,epoch(),expiry("EVAL"),expiry("ROUTE_EVAL"));
+                    run, phase, fingerprint, attempts,db.shutdownEpoch(),expiry("EVAL"),expiry("ROUTE_EVAL"));
             return null;
         });
     }

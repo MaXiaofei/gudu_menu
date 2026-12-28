@@ -194,6 +194,7 @@ public class RecipeWorker {
     private void execute(RecipeState.Revision job, String owner) {
         long id = job.id(), rev = job.target();
         try {
+            long epoch = budget.shutdownEpoch();
             Recipe recipe = catalog.maintenance(id);
             var snap = index.snapshot(id);
             var mark = snap.mark();
@@ -209,7 +210,8 @@ public class RecipeWorker {
             String digest = digest(recipe);
             BooleanSupplier valid =
                     () ->
-                            renew(owner)
+                            budget.sameEpoch(epoch)
+                                    && renew(owner)
                                     && state.get(id) != null
                                     && state.get(id).target() == rev
                                     && digest(catalog.maintenance(id)).equals(digest)

@@ -57,6 +57,16 @@ class SemanticRerankTest extends SemanticFixture {
         assertEquals(30000, sum("spent"));
     }
 
+    @Test void stopThenReopenDuringRankingStillSuppressesGeneration() {
+        var trial = ranked(body -> {
+            db.sql.update("insert into sys_switch_log(switch_key,enabled) values ('agent.chat.enabled.mp',0),('agent.chat.enabled.mp',1)");
+            return ranking(.1,.9,.1);
+        }, body -> fail("旧任务不能继续生成"));
+        assertTrue(citations(ask(trial)).isEmpty());
+        assertEquals(30000, sum("spent"));
+        assertEquals(0, sum("reserved"));
+    }
+
     @Test void stopDuringRankingSuppressesGeneration() {
         var trial = ranked(body -> {
             db.sql.update("update sys_switch set enabled=0");
