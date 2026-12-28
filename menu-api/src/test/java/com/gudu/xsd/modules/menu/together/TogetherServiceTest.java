@@ -51,6 +51,12 @@ class TogetherServiceTest {
     @org.junit.jupiter.api.BeforeEach
     void menuExists() {
         org.mockito.Mockito.lenient().when(menuMapper.selectById(7L)).thenReturn(menu(7L, "今晚的饭"));
+        org.mockito.Mockito.lenient().when(menuMapper.selectOne(any())).thenAnswer(inv -> {
+            var q = (com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<?>) inv.getArgument(0);
+            assertThat(q.getSqlSegment()).contains("FOR UPDATE");
+            Long id = (Long)q.getParamNameValuePairs().values().iterator().next();
+            return menuMapper.selectById(id);
+        });
     }
 
     private Menu menu(long id, String name) {

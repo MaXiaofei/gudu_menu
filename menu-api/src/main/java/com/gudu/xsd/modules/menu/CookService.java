@@ -138,7 +138,7 @@ public class CookService {
      */
     @Transactional(rollbackFor = Exception.class)
     public CookResult cookByMenu(Long menuId, Long memberId, List<Long> usedUp, List<Long> partiallyUsed) {
-        Menu menu = menuMapper.selectById(menuId);
+        Menu menu = menuMapper.selectOne(new QueryWrapper<Menu>().eq("id", menuId).last("FOR UPDATE"));
         if (menu == null) {
             throw new BizException("食集不存在");
         }

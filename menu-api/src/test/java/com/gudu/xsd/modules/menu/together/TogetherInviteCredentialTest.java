@@ -58,6 +58,12 @@ class TogetherInviteCredentialTest {
     @BeforeEach
     void setUp() {
         lenient().when(menuMapper.selectById(MENU)).thenReturn(menu(MENU, 5L));
+        org.mockito.Mockito.lenient().when(menuMapper.selectOne(any())).thenAnswer(inv -> {
+            var q = (com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<?>) inv.getArgument(0);
+            assertThat(q.getSqlSegment()).contains("FOR UPDATE");
+            Long id = (Long)q.getParamNameValuePairs().values().iterator().next();
+            return menuMapper.selectById(id);
+        });
         lenient().when(menuMapper.selectById(OTHER_MENU)).thenReturn(menu(OTHER_MENU, 5L));
         lenient().when(accountQuery.nicknames(any())).thenReturn(Map.of(100L, "外人", 200L, "本家"));
         lenient().when(joinMapper.selectList(any())).thenReturn(List.of());

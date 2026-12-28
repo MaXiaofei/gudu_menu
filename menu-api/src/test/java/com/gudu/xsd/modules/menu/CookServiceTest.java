@@ -98,7 +98,7 @@ class CookServiceTest {
 
     @Test
     void cookByMenu_发布DishCookedEvent_携带用材确认与每道菜份数() {
-        when(menuMapper.selectById(7L)).thenReturn(menu(7L));
+        when(menuMapper.selectOne(argThat(q -> q != null && q.getSqlSegment().contains("FOR UPDATE")))).thenReturn(menu(7L));
         when(menuDishMapper.selectList(any())).thenReturn(List.of(md(1, "2")));
         when(dishService.ingredientsOf(any())).thenReturn(List.of(di(1, 10, "100", null), di(1, 20, "50", null)));
         // DomainEventPublisher 是接口默认方法 publishFrom → publish，mock 需走真实默认方法
@@ -130,7 +130,7 @@ class CookServiceTest {
     void cookByMenu_已完成的食集_抛异常_不发事件() {
         Menu done = menu(7L);
         done.setStatus("DONE");
-        when(menuMapper.selectById(7L)).thenReturn(done);
+        when(menuMapper.selectOne(argThat(q -> q != null && q.getSqlSegment().contains("FOR UPDATE")))).thenReturn(done);
 
         assertThatThrownBy(() -> cookService.cookByMenu(7L, 99L, List.of(), List.of()))
                 .hasMessageContaining("已经做完");
@@ -140,13 +140,13 @@ class CookServiceTest {
 
     @Test
     void cookByMenu_食集不存在_抛异常() {
-        when(menuMapper.selectById(7L)).thenReturn(null);
+        when(menuMapper.selectOne(argThat(q -> q != null && q.getSqlSegment().contains("FOR UPDATE")))).thenReturn(null);
         assertThatThrownBy(() -> cookService.cookByMenu(7L, 99L, null, null)).hasMessageContaining("食集不存在");
     }
 
     @Test
     void cookByMenu_没确认任何食材_事件用材为空_仍标完成() {
-        when(menuMapper.selectById(7L)).thenReturn(menu(7L));
+        when(menuMapper.selectOne(argThat(q -> q != null && q.getSqlSegment().contains("FOR UPDATE")))).thenReturn(menu(7L));
         when(menuDishMapper.selectList(any())).thenReturn(List.of(md(1, "1")));
         when(dishService.ingredientsOf(any())).thenReturn(List.of(di(1, 10, "100", null)));
         org.mockito.Mockito.doCallRealMethod().when(eventPublisher).publishFrom(any());

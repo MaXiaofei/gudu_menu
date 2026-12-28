@@ -108,12 +108,15 @@ class ReviewServiceTest {
                 return 1;
             });
             ReviewSaveDTO dto = new ReviewSaveDTO();
+            var menus = mock(com.gudu.xsd.modules.menu.MenuService.class);
+            svc.setMenuService(menus);
             dto.setMenuId(7L);
             dto.setStarRating(4);
             dto.setDimensionScores(Map.of(1L, 4, 2L, 3));
 
             Long id = svc.submit(dto);
 
+            verify(menus).lockForReference(7L);
             assertThat(id).isEqualTo(9L);
             verify(reviewMapper).insert(any(Review.class));
             verify(reviewScoreMapper,  org.mockito.Mockito.times(2)).insert(any(ReviewScore.class));

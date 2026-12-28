@@ -31,6 +31,14 @@ class TenantGuardTest {
 
     /** 手写 SQL 登记（类全名 → 审查结论见注释）。新增手写 SQL 必须先在此登记。 */
     static final Set<String> HANDWRITTEN_SQL_WHITELIST = Set.of(
+            // 当日任务按家庭、账号、档案隔离；菜谱先验归属再查子项，成员与余量限本家。装配只传递业务数据源。
+            "com.gudu.xsd.modules.agent.recipe.RecipeGate",
+            "com.gudu.xsd.modules.agent.recipe.TaskMeter",
+            "com.gudu.xsd.modules.agent.recipe.DayActions",
+            "com.gudu.xsd.modules.agent.recipe.RecipeAgentConfiguration",
+            "com.gudu.xsd.modules.dish.knowledge.DayRecipeSource",
+            "com.gudu.xsd.modules.member.DayMemberSource",
+            "com.gudu.xsd.modules.pantry.application.DayStockSource",
             // 菜谱检索：调用边界显式校验当前家庭成员，子表只取已授权父键；系统巡检不向用户暴露原文。
             "com.gudu.xsd.modules.dish.knowledge.RecipeDatabase",
             "com.gudu.xsd.modules.dish.knowledge.RecipeCatalog",
@@ -42,6 +50,8 @@ class TenantGuardTest {
             "com.gudu.xsd.modules.dish.knowledge.RecipeState",
             "com.gudu.xsd.modules.dish.knowledge.RecipeWorker",
             "com.gudu.xsd.modules.dish.knowledge.RecipeBudget",
+            // 三期合成评测，仅读取隔离许可、全局批次和费用账本。
+            "com.gudu.xsd.modules.dish.knowledge.RouteLedger",
             // 只读取隔离评测许可、全局开关和费用，不查询用户或家庭原文。
             "com.gudu.xsd.modules.dish.knowledge.RecipeAnswerLedger",
             // 独立评测库，仅按当前超管读写其合成评测记录。

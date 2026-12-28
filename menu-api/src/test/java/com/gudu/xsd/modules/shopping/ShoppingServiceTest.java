@@ -46,6 +46,7 @@ import static org.mockito.Mockito.verify;
 @ExtendWith(MockitoExtension.class)
 class ShoppingServiceTest {
 
+    @Mock com.gudu.xsd.modules.menu.MenuService menuService;
     @Mock ShoppingItemMapper itemMapper;
     @Mock DishIngredientMapper dishIngredientMapper;
     @Mock IngredientMapper ingredientMapper;
@@ -62,8 +63,19 @@ class ShoppingServiceTest {
 
     @org.junit.jupiter.api.BeforeEach
     void injectBaseMapper() {
+        svc.setMenuService(menuService);
+        org.mockito.Mockito.lenient().when(shoppingListMapper.selectOne(any())).thenAnswer(inv -> {
+            Wrapper<?> q = inv.getArgument(0);
+            assertThat(q.getSqlSegment()).contains("FOR UPDATE");
+            return new ShoppingList();
+        });
         // ServiceImpl.baseMapper 是父类字段，@InjectMocks 不一定注入，手动补
         org.springframework.test.util.ReflectionTestUtils.setField(svc, "baseMapper", shoppingListMapper);
+    }
+
+    private static Wrapper<ShoppingItem> locked(long id) {
+        return org.mockito.ArgumentMatchers.argThat(q -> q instanceof com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<?> w
+                && w.getSqlSegment().contains("FOR UPDATE") && w.getParamNameValuePairs().containsValue(id));
     }
 
     // ===================== addItemCustom（保留原逻辑） =====================
@@ -158,7 +170,7 @@ class ShoppingServiceTest {
         it.setId(1L);
         it.setIngredientId(10L);
         it.setPurchased(0);
-        given(itemMapper.selectById(1L)).willReturn(it);
+        given(itemMapper.selectOne(locked(1L))).willReturn(it);
 
         svc.togglePurchased(1L, null);
 
@@ -172,7 +184,7 @@ class ShoppingServiceTest {
         it.setId(1L);
         it.setIngredientId(10L);
         it.setPurchased(0);
-        given(itemMapper.selectById(1L)).willReturn(it);
+        given(itemMapper.selectOne(locked(1L))).willReturn(it);
 
         svc.togglePurchased(1L, IngredientStock.LEVEL_LOW);
 
@@ -186,7 +198,7 @@ class ShoppingServiceTest {
         it.setIngredientId(null);
         it.setCustomName("老抽");
         it.setPurchased(0);
-        given(itemMapper.selectById(3L)).willReturn(it);
+        given(itemMapper.selectOne(locked(3L))).willReturn(it);
 
         svc.togglePurchased(3L, null);
 
@@ -200,7 +212,7 @@ class ShoppingServiceTest {
         it.setId(4L);
         it.setIngredientId(10L);
         it.setPurchased(1);
-        given(itemMapper.selectById(4L)).willReturn(it);
+        given(itemMapper.selectOne(locked(4L))).willReturn(it);
 
         svc.togglePurchased(4L, null);
 
@@ -286,8 +298,8 @@ class ShoppingServiceTest {
         custom.setIngredientId(null);
         custom.setCustomName("老抽");
         custom.setPurchased(0);
-        given(itemMapper.selectById(1L)).willReturn(tomato);
-        given(itemMapper.selectById(2L)).willReturn(custom);
+        given(itemMapper.selectOne(locked(1L))).willReturn(tomato);
+        given(itemMapper.selectOne(locked(2L))).willReturn(custom);
 
         ShoppingService.RestockResult r = svc.restock(List.of(1L, 2L));
 
@@ -306,7 +318,7 @@ class ShoppingServiceTest {
         custom.setIngredientId(null);
         custom.setCustomName("洗洁精");
         custom.setPurchased(0);
-        given(itemMapper.selectById(3L)).willReturn(custom);
+        given(itemMapper.selectOne(locked(3L))).willReturn(custom);
 
         ShoppingService.RestockResult r = svc.restock(List.of(3L));
 
@@ -330,7 +342,7 @@ class ShoppingServiceTest {
         it.setId(1L);
         it.setIngredientId(10L);
         it.setPurchased(1);
-        given(itemMapper.selectById(1L)).willReturn(it);
+        given(itemMapper.selectOne(locked(1L))).willReturn(it);
         StockLog log = new StockLog();
         log.setBeforeLevel(IngredientStock.LEVEL_LOW);
         given(stockLogMapper.selectList(any())).willReturn(List.of(log));
@@ -348,7 +360,7 @@ class ShoppingServiceTest {
         it.setId(2L);
         it.setIngredientId(20L);
         it.setPurchased(1);
-        given(itemMapper.selectById(2L)).willReturn(it);
+        given(itemMapper.selectOne(locked(2L))).willReturn(it);
         StockLog log = new StockLog();
         log.setBeforeLevel(null); // 入库时新建档
         given(stockLogMapper.selectList(any())).willReturn(List.of(log));
@@ -366,7 +378,7 @@ class ShoppingServiceTest {
         it.setId(3L);
         it.setIngredientId(null);
         it.setCustomName("老抽");
-        given(itemMapper.selectById(3L)).willReturn(it);
+        given(itemMapper.selectOne(locked(3L))).willReturn(it);
 
         assertThatThrownBy(() -> svc.undoRestock(3L))
                 .hasMessageContaining("手动项");
@@ -378,7 +390,7 @@ class ShoppingServiceTest {
         ShoppingItem it = new ShoppingItem();
         it.setId(4L);
         it.setIngredientId(10L);
-        given(itemMapper.selectById(4L)).willReturn(it);
+        given(itemMapper.selectOne(locked(4L))).willReturn(it);
         given(stockLogMapper.selectList(any())).willReturn(List.of());
 
         assertThatThrownBy(() -> svc.undoRestock(4L))

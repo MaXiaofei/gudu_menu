@@ -93,6 +93,38 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
         this.stockLogMapper = stockLogMapper;
     }
 
+    private com.gudu.xsd.modules.nutrition.DayIngredientLookup dayIngredients;
+    private com.gudu.xsd.modules.dict.DayPurchaseUnits dayUnits;
+    private com.gudu.xsd.modules.pantry.DayPurchaseHistory dayHistory;
+
+    @Autowired
+    public void setDayDependencies(com.gudu.xsd.modules.nutrition.DayIngredientLookup ingredients,
+                                   com.gudu.xsd.modules.dict.DayPurchaseUnits units,
+                                   com.gudu.xsd.modules.pantry.DayPurchaseHistory history) {
+        this.dayIngredients = ingredients;
+        this.dayUnits = units;
+        this.dayHistory = history;
+    }
+
+    private com.gudu.xsd.modules.menu.MenuService menuService;
+
+    @Autowired
+    public void setMenuService(com.gudu.xsd.modules.menu.MenuService menuService) {
+        this.menuService = menuService;
+    }
+
+    private ShoppingList lockList(Long id) {
+        if (id == null) throw BizException.notFound("采购清单不存在");
+        ShoppingList list = baseMapper.selectOne(new QueryWrapper<ShoppingList>().eq("id", id).last("FOR UPDATE"));
+        if (list == null) throw BizException.notFound("采购清单不存在");
+        return list;
+    }
+
+    private ShoppingItem lockItem(Long id) {
+        if (id == null) return null;
+        return itemMapper.selectOne(new QueryWrapper<ShoppingItem>().eq("id", id).last("FOR UPDATE"));
+    }
+
     // ===================== 生成（三数据源） =====================
 
     /**
@@ -105,6 +137,7 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
      */
     @Transactional(rollbackFor = Exception.class)
     public Long generate(String sourceType, Long sourceId, List<Long> sourceIds) {
+        if ("menu".equals(sourceType) && sourceId != null) menuService.lockForReference(sourceId);
         List<DishUsage> dishUsages = resolveDishes(sourceType, sourceId, sourceIds);
 
         // 收集 dish_id → 各菜用量（dish_ingredient）
@@ -236,8 +269,12 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
     }
 
     private void saveWithSeq(ShoppingList sl) {
+        saveWithSeq(sl, currentFamilyId());
+    }
+
+    private void saveWithSeq(ShoppingList sl, Long familyId) {
         for (int i = 0; ; i++) {
-            Integer max = baseMapper.selectMaxSeq(currentFamilyId());
+            Integer max = baseMapper.selectMaxSeq(familyId);
             sl.setSeq((max == null ? 0 : max) + 1);
             try {
                 save(sl);
@@ -324,6 +361,7 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
     @Transactional(rollbackFor = Exception.class)
     public Long fromPrep(Long menuId, List<Long> ingredientIds) {
         if (menuId == null) throw new BizException("食集 id 不能为空");
+        menuService.lockForReference(menuId);
         List<Long> valid = ingredientIds == null ? List.of()
                 : ingredientIds.stream().filter(Objects::nonNull).distinct().toList();
         if (valid.isEmpty()) throw new BizException("请选择要加入采购的食材");
@@ -341,6 +379,7 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
             listId = sl.getId();
         } else {
             listId = rows.get(0).getId();
+            lockList(listId);
         }
 
         int added = 0;
@@ -381,7 +420,7 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
         int markedOnly = 0;
         for (Long id : itemIds) {
             if (id == null) continue;
-            ShoppingItem it = itemMapper.selectById(id);
+            ShoppingItem it = lockItem(id);
             if (it == null) continue;
             if (it.getIngredientId() != null) {
                 pantryService.setLevel(it.getIngredientId(), IngredientStock.LEVEL_ENOUGH,
@@ -412,7 +451,7 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
     @Transactional(rollbackFor = Exception.class)
     public void undoRestock(Long itemId) {
         if (itemId == null) throw new BizException("采购项 id 不能为空");
-        ShoppingItem it = itemMapper.selectById(itemId);
+        ShoppingItem it = lockItem(itemId);
         if (it == null) throw new BizException("采购项不存在");
         if (it.getIngredientId() == null) {
             throw new BizException("手动项没有入库记录，可直接移除");
@@ -451,8 +490,9 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
     }
 
     /** 用户填采购量 + 采购单位（PUT /shopping/item/{id}）。 */
+    @Transactional(rollbackFor = Exception.class)
     public void updatePurchase(Long itemId, BigDecimal purchaseAmount, Long purchaseUnitId) {
-        ShoppingItem it = itemMapper.selectById(itemId);
+        ShoppingItem it = lockItem(itemId);
         if (it == null) return;
         it.setPurchaseAmount(purchaseAmount);
         it.setPurchaseUnitId(purchaseUnitId);
@@ -475,6 +515,7 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
     public Long addItemCustom(Long listId, String name, BigDecimal amount, Long unitId, Long purchaseCategoryId) {
         if (listId == null) throw new IllegalArgumentException("listId 不能为空");
         if (name == null || name.trim().isEmpty()) throw new IllegalArgumentException("食材名不能为空");
+        lockList(listId);
         String trimmed = name.trim();
 
         ShoppingItem item = new ShoppingItem();
@@ -513,7 +554,7 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
      */
     @Transactional(rollbackFor = Exception.class)
     public void togglePurchased(Long itemId, String level) {
-        ShoppingItem it = itemMapper.selectById(itemId);
+        ShoppingItem it = lockItem(itemId);
         if (it == null) return;
         int cur = it.getPurchased() == null ? 0 : it.getPurchased();
         int next = cur == 1 ? 0 : 1;
@@ -532,7 +573,9 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
     }
 
     /** 删除整张清单。 */
+    @Transactional(rollbackFor = Exception.class)
     public void deleteList(Long listId) {
+        lockList(listId);
         itemMapper.delete(new QueryWrapper<ShoppingItem>().eq("list_id", listId));
         removeById(listId);
     }
@@ -661,4 +704,141 @@ public class ShoppingService extends ServiceImpl<ShoppingListMapper, ShoppingLis
 
         return list.getId();
     }
+    /** 锁住目标主行及其明细，按稳定顺序读取当前版本。 */
+    @Transactional(rollbackFor = Exception.class)
+    public DayShopping.Snapshot dayRead(Long listId, boolean lock) {
+        if (listId == null) return new DayShopping.Snapshot(null, null, List.of());
+        com.gudu.xsd.common.tenant.TenantContextHolder.requireFamilyId();
+        QueryWrapper<ShoppingList> listQuery = new QueryWrapper<ShoppingList>().eq("id", listId);
+        if (lock) listQuery.last("FOR UPDATE");
+        ShoppingList list = baseMapper.selectOne(listQuery);
+        if (list == null) throw BizException.notFound("采购清单不存在");
+        QueryWrapper<ShoppingItem> query = new QueryWrapper<ShoppingItem>().eq("list_id", listId).orderByAsc("id");
+        if (lock) query.last("FOR UPDATE");
+        List<ShoppingItem> rows = itemMapper.selectList(query);
+        List<DayShopping.Item> items = rows.stream().map(it -> new DayShopping.Item(
+                it.getId(), it.getIngredientId(), it.getCustomName(), it.getPurchased(),
+                it.getPurchaseAmount(), it.getPurchaseUnitId(),
+                DayShopping.state(it.getFamilyId(), it.getListId(), it.getIngredientId(),
+                        it.getCustomName(), it.getTotalAmount(), it.getUnitId(), it.getPurchaseCategoryId(),
+                        it.getPurchaseAmount(), it.getPurchaseUnitId(), it.getReferenceGrams(), it.getPurchased())))
+                .toList();
+        String state = DayShopping.state(list.getFamilyId(), list.getSourcePlanId(), list.getSourceMenuId(),
+                list.getName(), list.getSeq(), list.getTimeRange(), list.getStartDate(), list.getEndDate(),
+                list.getCreatedAt(), list.getDeleted(), items);
+        return new DayShopping.Snapshot(listId, state, items);
+    }
+
+    /** 仅追加经过验证的食材；目标为空时建立独立清单。 */
+    @Transactional(rollbackFor = Exception.class)
+    public DayShopping.Receipt dayAppend(Long targetId, List<DayShopping.Line> lines, LocalDate plannedDate) {
+        com.gudu.xsd.common.tenant.TenantContextHolder.requireFamilyId();
+        if (plannedDate == null) throw new BizException("规划日期无效");
+        if (lines == null || lines.isEmpty()) throw new BizException("请选择采购项");
+        DayShopping.Snapshot before = dayRead(targetId, true);
+        java.util.Set<Long> existing = before.items().stream()
+                .filter(it -> it.purchased() == null || it.purchased() == 0)
+                .map(DayShopping.Item::ingredientId).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        java.util.Set<Long> requested = new java.util.HashSet<>();
+        Map<Long, Ingredient> ingredients = new HashMap<>();
+        java.util.Set<Long> unitIds = new java.util.TreeSet<>();
+        for (DayShopping.Line line : lines) {
+            if (line == null || line.ingredientId() <= 0 || !requested.add(line.ingredientId()))
+                throw new BizException("采购食材无效或重复");
+            if (existing.contains(line.ingredientId()))
+                throw new BizException(BizException.CONFLICT, "采购清单已变化，请重新核对");
+            if ((line.amount() == null) != (line.unitId() == null))
+                throw new BizException("采购量与单位须同时填写");
+            if (line.amount() != null) {
+                try {
+                    BigDecimal amount = line.amount().setScale(2, java.math.RoundingMode.UNNECESSARY);
+                    if (amount.signum() <= 0 || amount.precision() > 10) throw new ArithmeticException();
+                } catch (ArithmeticException ex) { throw new BizException("采购量无效"); }
+                unitIds.add(line.unitId());
+            }
+        }
+        if (!dayUnits.valid(unitIds)) throw new BizException("采购单位无效");
+        ingredients.putAll(dayIngredients.lockVisible(requested));
+        if (ingredients.size() != requested.size()) throw BizException.notFound("食材不存在");
+        Long listId = targetId;
+        if (listId == null) {
+            ShoppingList list = new ShoppingList();
+            list.setTimeRange("day");
+            list.setStartDate(plannedDate);
+            list.setEndDate(plannedDate);
+            saveWithSeq(list, com.gudu.xsd.common.tenant.TenantContextHolder.requireFamilyId());
+            listId = list.getId();
+        }
+        List<Long> added = new ArrayList<>();
+        for (DayShopping.Line line : lines) {
+            ShoppingItem item = new ShoppingItem();
+            item.setListId(listId);
+            item.setIngredientId(line.ingredientId());
+            item.setPurchaseCategoryId(ingredients.get(line.ingredientId()).getPurchaseCategoryId());
+            item.setTotalAmount(BigDecimal.ZERO);
+            item.setPurchaseAmount(line.amount());
+            item.setPurchaseUnitId(line.unitId());
+            item.setPurchased(0);
+            itemMapper.insert(item);
+            added.add(item.getId());
+        }
+        DayShopping.Snapshot after = dayRead(listId, true);
+        java.util.Set<Long> addedSet = new java.util.HashSet<>(added);
+        // 回执只保存本次新增项，其他人的采购内容仅保留摘要。
+        DayShopping.Snapshot prior = new DayShopping.Snapshot(before.listId(), before.state(), List.of());
+        DayShopping.Snapshot saved = new DayShopping.Snapshot(after.listId(), after.state(),
+                after.items().stream().filter(it -> addedSet.contains(it.id())).toList());
+        return new DayShopping.Receipt(targetId == null, prior, saved, List.copyOf(added));
+    }
+
+    /** 查询其他有效清单中的未买食材，仅供预览提示。 */
+    @Transactional(rollbackFor = Exception.class)
+    public java.util.Set<Long> dayElsewhere(Long targetId, java.util.Collection<Long> ingredientIds) {
+        com.gudu.xsd.common.tenant.TenantContextHolder.requireFamilyId();
+        if (ingredientIds == null || ingredientIds.isEmpty()) return java.util.Set.of();
+        List<Long> ids = ingredientIds.stream().filter(Objects::nonNull).filter(id -> id > 0).distinct().toList();
+        if (ids.isEmpty()) return java.util.Set.of();
+        List<ShoppingItem> items = itemMapper.selectList(new QueryWrapper<ShoppingItem>()
+                .in("ingredient_id", ids).and(q -> q.eq("purchased", 0).or().isNull("purchased"))
+                .ne(targetId != null, "list_id", targetId));
+        List<Long> lists = items.stream().map(ShoppingItem::getListId).filter(Objects::nonNull).distinct().toList();
+        if (lists.isEmpty()) return java.util.Set.of();
+        java.util.Set<Long> active = baseMapper.selectList(new QueryWrapper<ShoppingList>().in("id", lists))
+                .stream().map(ShoppingList::getId).collect(Collectors.toSet());
+        return items.stream().filter(it -> active.contains(it.getListId())).map(ShoppingItem::getIngredientId)
+                .collect(Collectors.toSet());
+    }
+
+    /** 撤销先检查全部新增项和入库痕迹，检查通过后才删除。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void dayUndo(DayShopping.Receipt receipt) {
+        if (receipt == null || receipt.after() == null || receipt.after().listId() == null
+                || receipt.addedIds() == null || receipt.addedIds().isEmpty())
+            throw new BizException("撤销回执无效");
+        DayShopping.Snapshot current = dayRead(receipt.after().listId(), true);
+        if (receipt.created() && !current.equals(receipt.after()))
+            throw new BizException(BizException.CONFLICT, "采购单已使用或修改，请重新核对");
+        Map<Long, DayShopping.Item> now = current.items().stream()
+                .collect(Collectors.toMap(DayShopping.Item::id, it -> it));
+        Map<Long, DayShopping.Item> saved = receipt.after().items().stream()
+                .collect(Collectors.toMap(DayShopping.Item::id, it -> it));
+        for (Long id : receipt.addedIds()) {
+            DayShopping.Item item = now.get(id);
+            if (item == null || !item.equals(saved.get(id)) || (item.purchased() != null && item.purchased() != 0))
+                throw new BizException(BizException.CONFLICT, "采购项已使用或修改，请重新核对");
+            if (dayHistory.exists(id)) throw new BizException(BizException.CONFLICT, "采购项已有入库记录，请重新核对");
+        }
+        for (Long id : receipt.addedIds()) itemMapper.deleteById(id);
+        if (receipt.created()) removeById(current.listId());
+    }
+
+    /** 判断食集是否已有采购单引用。调用方须持有食集行锁。 */
+    @Transactional(rollbackFor = Exception.class)
+    public boolean dayReferencesMenu(Long menuId) {
+        com.gudu.xsd.common.tenant.TenantContextHolder.requireFamilyId();
+        return !baseMapper.selectList(new QueryWrapper<ShoppingList>().eq("source_menu_id", menuId)
+                .last("FOR UPDATE")).isEmpty();
+    }
+
 }

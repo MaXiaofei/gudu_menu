@@ -1,0 +1,118 @@
+package com.gudu.xsd.modules.agent.recipe;
+
+import com.gudu.xsd.common.tenant.*;
+import org.junit.jupiter.api.*;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import static org.junit.jupiter.api.Assertions.*;
+import static com.gudu.xsd.modules.agent.recipe.TaskMeter.*;
+
+class TaskMeterTest {
+    static final TenantContext USER=new TenantContext(1L,2L,3L,"OWNER");
+    final DriverManagerDataSource ds=new DriverManagerDataSource("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=MySQL;DB_CLOSE_DELAY=-1");
+    final TaskMeter meter=new TaskMeter(ds);
+    final Key key=new Key(1,2,3,"request");
+    @BeforeEach void setup() {
+        var schema=new ResourceDatabasePopulator(new FileSystemResource("sql/V107__recipe_task.sql"));
+        schema.execute(ds);
+        schema.execute(ds);
+        TenantContextHolder.set(USER);
+    }
+    @AfterEach void clear() { TenantContextHolder.clear(); }
+    private Task start(Budget budget) { return meter.open(key,"0".repeat(64),"DEMAND",budget); }
+    private Claim reserve(Task t,int input,int output,boolean retry,String id) {
+        return meter.claim(t,ModelKind.GENERATION,"qwen3.8-flash",input,output,800,2700,retry,id);
+    }
+    private Claim send(Task t,int input,int output,String id) {
+        Claim c=reserve(t,input,output,false,id);
+        assertTrue(meter.sent(c,()->{}));
+        assertFalse(meter.sent(c,()->fail("重复发送")));
+        meter.settle(c,input,output);
+        return c;
+    }
+    @Test void exactTokenBoundariesAndAttemptReplay() {
+        var t=start(Budget.COMPLEX);
+        var c=send(t,15000,1800,"a");
+        meter.settle(c,15000,1800);
+        assertThrows(Denied.class,()->reserve(t,1001,200,false,"b"));
+        assertThrows(Denied.class,()->reserve(t,1000,201,false,"c"));
+        assertThrows(Denied.class,()->reserve(t,1,1,false,"a"));
+        send(t,1000,200,"d");
+        var s=meter.stats(t);
+        assertEquals(16000,s.input()); assertEquals(2000,s.output());
+        assertEquals(18_200_000,s.cost()); assertEquals(0,s.reservedCost());
+        assertEquals(2,s.generations());
+    }
+    @Test void twoProcessesCannotBothTakeLastSlot() throws Exception {
+        var t=start(Budget.COMPLEX);
+        for(int i=0;i<3;i++) send(t,1,1,"first"+i);
+        var pool=Executors.newFixedThreadPool(2);
+        var ready=new CyclicBarrier(2);
+        try {
+            List<Future<Integer>> results=new ArrayList<>();
+            for(int i=0;i<2;i++) {
+                String name="concurrent"+i;
+                results.add(pool.submit(()->{
+                    ready.await(5,TimeUnit.SECONDS);
+                    return TenantContextHolder.callAs(USER,()->{
+                        try {
+                            new TaskMeter(ds).claim(t,ModelKind.GENERATION,"qwen3.8-flash",1,1,800,2700,false,name);
+                            return 1;
+                        } catch(Denied limit) { return 0; }
+                    });
+                }));
+            }
+            assertEquals(1,results.get(0).get()+results.get(1).get());
+            assertEquals(1,meter.stats(t).pending());
+        } finally { pool.shutdownNow(); }
+    }
+    @Test void normalRetryAndRoleCaps() {
+        var t=start(Budget.NORMAL);
+        for(int i=0;i<3;i++) meter.handoff(t);
+        assertThrows(Denied.class,()->meter.handoff(t));
+        for(int i=0;i<12;i++) meter.tool(t);
+        assertThrows(Denied.class,()->meter.tool(t));
+        var c=send(t,10,3,"a");
+        assertThrows(Denied.class,()->reserve(t,1,1,true,"bad"));
+        meter.markTemporaryFailure(c);
+        var retry=reserve(t,3,1,true,"retry");
+        assertTrue(meter.sent(retry,()->{}));
+        meter.settle(retry,3,1);
+        assertThrows(Denied.class,()->reserve(t,1,1,true,"b"));
+        assertThrows(Denied.class,()->reserve(start(Budget.NORMAL),1,1,false,"c"));
+        assertEquals(1,meter.stats(t).retries());
+    }
+    @Test void switchFailureBeforeOrAfterSend() {
+        var t=start(Budget.NORMAL);
+        var before=reserve(t,64,4,false,"a");
+        assertThrows(IllegalStateException.class,()->meter.sent(before,()->{throw new IllegalStateException();}));
+        assertEquals(0,meter.stats(t).pending());
+        var after=reserve(t,64,4,false,"b");
+        assertTrue(meter.sent(after,()->{}));
+        var restart=new TaskMeter(ds);
+        assertFalse(restart.resume(t));
+        assertEquals(62000,restart.stats(t).reservedCost());
+        assertThrows(Denied.class,()->reserve(t,1,1,false,"c"));
+        restart.settle(after,20,2);
+        assertEquals(21400,restart.stats(t).cost());
+        assertEquals(0,meter.stats(t).pending());
+    }
+    @Test void identityAndSeparateVectorCharges() {
+        var t=start(Budget.SINGLE_ACTION);
+        assertFalse(start(Budget.SINGLE_ACTION).fresh());
+        assertThrows(Denied.class,()->start(Budget.COMPLEX));
+        var c=meter.claim(t,ModelKind.EMBEDDING,"test",10,0,150,0,false,"e");
+        assertTrue(meter.sent(c,()->{}));
+        meter.settle(c,10,0);
+        assertEquals(0,meter.stats(t).generations());
+        assertEquals(1500,meter.stats(t).cost());
+        send(t,10,2,"a");
+        assertThrows(Denied.class,()->reserve(t,1,1,false,"b"));
+        TenantContextHolder.runAs(new TenantContext(2L,2L,3L,"OWNER"),()->assertThrows(Denied.class,()->meter.stats(t)));
+        TenantContextHolder.callAsSystem(()->assertThrows(Denied.class,()->meter.stats(t)));
+    }
+}

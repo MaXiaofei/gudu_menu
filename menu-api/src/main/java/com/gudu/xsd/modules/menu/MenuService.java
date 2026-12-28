@@ -119,6 +119,18 @@ public class MenuService extends ServiceImpl<MenuMapper, Menu> {
         dishGuard.requireNoneOffline(fresh);
     }
 
+    /** 编辑与撤销共用食集主行锁。 */
+    private boolean lockExisting(Long id) {
+        return id != null && baseMapper.selectOne(new QueryWrapper<Menu>()
+                .eq("id", id).last("FOR UPDATE")) != null;
+    }
+
+    /** 在已有事务中锁定食集，供创建关联业务记录前校验。 */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY, rollbackFor = Exception.class)
+    public void lockForReference(Long id) {
+        if (!lockExisting(id)) throw BizException.notFound("食集不存在");
+    }
+
     /** 保存菜单并整体替换其菜品关联。更新时食集必须属于当前家庭（否则 404）；新加入的菜不能是已下架的公共菜谱。 */
     @Transactional(rollbackFor = Exception.class)
     public void saveWithDishes(MenuSaveDTO dto) {
@@ -133,7 +145,7 @@ public class MenuService extends ServiceImpl<MenuMapper, Menu> {
 
     private void saveWithDishes(MenuSaveDTO dto, boolean keepOffline) {
         Menu menu = dto.getMenu();
-        if (menu.getId() != null && getById(menu.getId()) == null) {
+        if (menu.getId() != null && !lockExisting(menu.getId())) {
             throw com.gudu.xsd.common.BizException.notFound("食集不存在");
         }
         if (dto.getDishes() != null) {
@@ -168,7 +180,7 @@ public class MenuService extends ServiceImpl<MenuMapper, Menu> {
      */
     @Transactional(rollbackFor = Exception.class)
     public List<Long> addDishes(Long menuId, List<Long> dishIds, Long memberId) {
-        if (menuId == null || getById(menuId) == null) throw com.gudu.xsd.common.BizException.notFound("食集不存在");
+        if (!lockExisting(menuId)) throw com.gudu.xsd.common.BizException.notFound("食集不存在");
         assertDishesVisible(dishIds);
         assertNoNewOffline(menuId, dishIds);
         java.util.Set<Long> existing = menuDishMapper.selectList(new QueryWrapper<MenuDish>().eq("menu_id", menuId))
@@ -223,8 +235,9 @@ public class MenuService extends ServiceImpl<MenuMapper, Menu> {
      * （不能走 saveWithDishes 整单替换——那会丢全部备注）。
      * note 为 null 或空串 = 删除备注。
      */
+    @Transactional(rollbackFor = Exception.class)
     public boolean updateDishNote(Long menuId, Long dishId, String note) {
-        if (menuId == null || dishId == null) return false;
+        if (dishId == null || !lockExisting(menuId)) return false;
         List<MenuDish> rows = menuDishMapper.selectList(new QueryWrapper<MenuDish>()
                 .eq("menu_id", menuId).eq("dish_id", dishId));
         if (rows.isEmpty()) return false;
@@ -243,8 +256,9 @@ public class MenuService extends ServiceImpl<MenuMapper, Menu> {
      * 从食集中移除某道菜（删除 menu_dish 行，不动其它菜和食集本身）。
      * 行级删除，不走 saveWithDishes 整单替换（那会重建全部关联行）。
      */
+    @Transactional(rollbackFor = Exception.class)
     public boolean removeDish(Long menuId, Long dishId) {
-        if (menuId == null || dishId == null) return false;
+        if (dishId == null || !lockExisting(menuId)) return false;
         int deleted = menuDishMapper.delete(new QueryWrapper<MenuDish>()
                 .eq("menu_id", menuId).eq("dish_id", dishId));
         return deleted > 0;

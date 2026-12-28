@@ -144,6 +144,7 @@ public class MenuPrepService {
     /** PUT /menu/{id}/prep/{ingredientId}：upsert 备料状态（无则 insert，有则 update）。 */
     @Transactional(rollbackFor = Exception.class)
     public void updateStatus(Long menuId, Long ingredientId, PrepStatus status) {
+        menuService.lockForReference(menuId);
         MenuPrepStatus existing = menuPrepStatusMapper.selectOne(
                 new QueryWrapper<MenuPrepStatus>()
                         .eq("menu_id", menuId).eq("ingredient_id", ingredientId));

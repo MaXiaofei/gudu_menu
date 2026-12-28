@@ -1,0 +1,36 @@
+CREATE TABLE IF NOT EXISTS recipe_task (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    family_id BIGINT NOT NULL,
+    account_id BIGINT NOT NULL,
+    member_id BIGINT NOT NULL,
+    request_key VARCHAR(128) NOT NULL,
+    goal_hash CHAR(64) NOT NULL,
+    strategy VARCHAR(24) NOT NULL,
+    budget VARCHAR(24) NOT NULL,
+    state VARCHAR(16) NOT NULL,
+    handoffs INT NOT NULL DEFAULT 0,
+    tools INT NOT NULL DEFAULT 0,
+    reason VARCHAR(64) NULL,
+    UNIQUE KEY uq_recipe_task_request (family_id, account_id, member_id, request_key)
+);
+CREATE TABLE IF NOT EXISTS recipe_task_attempt (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    family_id BIGINT NOT NULL,
+    account_id BIGINT NOT NULL,
+    member_id BIGINT NOT NULL,
+    task_id BIGINT NOT NULL,
+    attempt_key VARCHAR(128) NOT NULL,
+    model_kind VARCHAR(16) NOT NULL,
+    model_name VARCHAR(96) NOT NULL,
+    state VARCHAR(16) NOT NULL,
+    is_retry BOOLEAN NOT NULL,
+    temporary_failure BOOLEAN NOT NULL DEFAULT FALSE,
+    input_reserved BIGINT NOT NULL,
+    output_reserved BIGINT NOT NULL,
+    input_rate BIGINT NOT NULL,
+    output_rate BIGINT NOT NULL,
+    input_actual BIGINT NULL,
+    output_actual BIGINT NULL,
+    UNIQUE KEY uq_recipe_attempt_key (task_id, attempt_key),
+    KEY ix_recipe_attempt_task (family_id, account_id, member_id, task_id)
+);

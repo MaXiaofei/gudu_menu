@@ -44,6 +44,13 @@ public class ReviewService {
     private final MenuDishMapper menuDishMapper;
     private final DishMapper dishMapper;
 
+    private com.gudu.xsd.modules.menu.MenuService menuService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setMenuService(com.gudu.xsd.modules.menu.MenuService menuService) {
+        this.menuService = menuService;
+    }
+
     /** 菜谱可见性守卫（multi-tenant-family E.1）：别家私有菜谱 404；setter 注入保持既有构造器与单测。 */
     private com.gudu.xsd.modules.dish.DishVisibilityGuard dishGuard;
 
@@ -76,6 +83,7 @@ public class ReviewService {
             throw new BizException("菜品和食集评价二选一");
         }
         if (dto.getDishId() != null) requireVisible(dto.getDishId());
+        if (dto.getMenuId() != null) menuService.lockForReference(dto.getMenuId());
         Long memberId = com.gudu.xsd.common.security.CurrentMember.id();
         if (memberId == null) throw new BizException("请先选择就餐成员");
         Review r = new Review();

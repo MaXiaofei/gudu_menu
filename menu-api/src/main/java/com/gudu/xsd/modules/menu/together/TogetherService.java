@@ -91,7 +91,7 @@ public class TogetherService {
     public InviteVO invite(Long menuId, Long memberId) {
         if (menuId == null) throw new BizException("食集 id 不能为空");
         if (memberId == null) throw new BizException("请先登录");
-        Menu menu = menuMapper.selectById(menuId);
+        Menu menu = lockMenu(menuId);
         if (menu == null) throw new BizException("食集不存在");
 
         String code = randomCode();
@@ -227,6 +227,12 @@ public class TogetherService {
     }
 
     private JoinVO doJoin(MenuInvite inv, String name, Long memberId) {
+        if (lockMenu(inv.getMenuId()) == null) throw BizException.notFound("食集不存在");
+        MenuInvite current = inviteMapper.selectOne(new QueryWrapper<MenuInvite>()
+                .eq("id", inv.getId()).last("FOR UPDATE"));
+        if (current == null || !Objects.equals(current.getToken(), inv.getToken()))
+            throw new BizException("邀请链接无效或已失效");
+        requireUsable(current);
         String guestKey = null;
         if (memberId != null) {
             MenuJoin join = joinMapper.selectOne(new QueryWrapper<MenuJoin>()
@@ -266,6 +272,7 @@ public class TogetherService {
     }
 
     private TogetherVO doTogether(Long menuId, Identity identity, boolean familyMember) {
+        if (lockMenu(menuId) == null) throw BizException.notFound("食集不存在");
         MenuJoin me = resolveJoin(menuId, identity, familyMember);
         touch(me);
 
@@ -347,6 +354,7 @@ public class TogetherService {
     }
 
     private Long doAddItem(Long menuId, Identity identity, Long dishId, String customName, String note) {
+        if (lockMenu(menuId) == null) throw BizException.notFound("食集不存在");
         MenuJoin me = resolveJoin(menuId, identity, false);
         String custom = customName == null ? "" : customName.trim();
         if (dishId == null && custom.isEmpty()) {
@@ -390,6 +398,7 @@ public class TogetherService {
     }
 
     private void doRemoveItem(Long menuId, Identity identity, Long menuDishId) {
+        if (lockMenu(menuId) == null) throw BizException.notFound("食集不存在");
         MenuJoin me = resolveJoin(menuId, identity, false);
         MenuDish md = menuDishMapper.selectById(menuDishId);
         if (md == null || !menuId.equals(md.getMenuId())) {
@@ -404,6 +413,10 @@ public class TogetherService {
     }
 
     // ===================== 内部辅助 =====================
+
+    private Menu lockMenu(Long menuId) {
+        return menuMapper.selectOne(new QueryWrapper<Menu>().eq("id", menuId).last("FOR UPDATE"));
+    }
 
     private MenuInvite findByToken(String token) {
         if (token == null || token.isBlank()) throw new BizException("邀请链接无效");
