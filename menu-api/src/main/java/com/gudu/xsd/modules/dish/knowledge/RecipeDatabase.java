@@ -1,5 +1,9 @@
 package com.gudu.xsd.modules.dish.knowledge;
 
+import com.gudu.xsd.modules.featureswitch.application.FeatureSwitchAppService;
+import com.gudu.xsd.modules.featureswitch.domain.model.FeatureKey;
+import com.gudu.xsd.modules.featureswitch.domain.model.Platform;
+
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -25,6 +29,16 @@ class RecipeDatabase {
         separate = new TransactionTemplate(new DataSourceTransactionManager(ds));
         separate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         separate.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+    }
+
+    /** 同一请求跨重试沿用首次读取的关闭事件编号。 */
+    long shutdownEpoch() {
+        var events = sql.queryForList("""
+                select id from sys_switch_log where switch_key in (?,?) and enabled=0
+                order by id desc limit 1
+                """, Long.class, FeatureSwitchAppService.MINI_AI_MASTER,
+                FeatureKey.AGENT_CHAT.key(Platform.MP));
+        return events.isEmpty() ? 0 : events.get(0);
     }
 
     String identity() {

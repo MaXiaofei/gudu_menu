@@ -64,17 +64,20 @@ class CloudVectors {
         if (text == null || text.isBlank() || Recipe.bytes(text) > Recipe.MAX_BYTES)
             throw new Failure("INPUT");
         try {
+            long epoch = budget.shutdownEpoch();
             if (!eligible.getAsBoolean() || !budget.authorized(permit, usage))
                 throw new Failure("PAUSED");
             var request = client.request(text, options.key);
             while (true) {
                 long hold = options.rate * MAX_INPUT;
+                if (!budget.sameEpoch(epoch)) throw new Failure("PAUSED");
                 usage.check(hold);
                 var ticket = budget.reserve(permit, usage, text);
                 if (ticket == null) throw new Failure("PAUSED");
                 boolean sent = false;
                 try {
-                    if (!eligible.getAsBoolean() || !budget.authorized(permit, usage))
+                    if (!eligible.getAsBoolean() || !budget.authorized(permit, usage)
+                            || !budget.canSend(ticket) || !budget.sameEpoch(epoch))
                         throw new Failure("PAUSED");
                     sent = true;
                     usage.attempts++;
@@ -99,7 +102,8 @@ class CloudVectors {
                     usage.charged += reply.input() * ticket.rate() - hold;
                     if (reply.input() > MAX_INPUT || reply.vector() == null)
                         throw new Failure("RESPONSE");
-                    if (!eligible.getAsBoolean() || !budget.authorized(permit, usage))
+                    if (!eligible.getAsBoolean() || !budget.authorized(permit, usage)
+                            || !budget.sameEpoch(epoch))
                         throw new Failure("PAUSED");
                     return reply.vector();
                 } finally {

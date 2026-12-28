@@ -476,7 +476,7 @@ public final class QwenPromptComparison {
         boolean stepwise=decision!=null;
         var parsed=stepwise?decision.reply():QwenEvidence.parseSemantic(status,raw,rows.keySet());
         boolean settled=ledger.settle(ticket,parsed.input(),parsed.output());
-        boolean active=store.enabled();
+        boolean active=store.enabled() && ledger.deliverable(ticket);
         String issue=response==null?"TRANSPORT":status!=200?"HTTP_"+status:
                 parsed.issue()!=null?parsed.issue().name():!settled?"SETTLEMENT":!active?"STOP":"OK";
         boolean valid="OK".equals(issue);

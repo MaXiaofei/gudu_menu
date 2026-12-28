@@ -96,6 +96,26 @@ describe('utils/featureSwitch', () => {
     expect(featureStatus).toMatchObject({ agentChat: true, cookAsk: true })
   })
 
+  it('空回执不能重新开放已关闭的普通入口，真实恢复后才更新', async () => {
+    reply(0, 'ok', { aiMaster: false, agentChat: true, recipeWrite: true, dishDrafts: false })
+    await loadFeatureSwitches()
+    expect(entryOn('agentChat')).toBe(false)
+    expect(entryOn('recipeWrite')).toBe(true)
+    expect(entryOn('dishDrafts')).toBe(false)
+    for (const data of [null, {}, [], { aiMaster: 'true' }, { recipeWrite: true }]) {
+      reply(0, 'ok', data)
+      await loadFeatureSwitches()
+      expect(featureState.failed).toBe(true)
+      expect(entryOn('agentChat')).toBe(false)
+      expect(entryOn('dishDrafts')).toBe(false)
+      expect(entryOn('recipeWrite')).toBe(true)
+    }
+    reply(0, 'ok', { aiMaster: true, agentChat: true, dishDrafts: true })
+    await loadFeatureSwitches()
+    expect(entryOn('agentChat')).toBe(true)
+    expect(entryOn('dishDrafts')).toBe(true)
+  })
+
   it('canSendFor：咕嘟助手关停全拦；cook_mode 需问咕嘟也开', () => {
     featureStatus.agentChat = false
     expect(canSendFor({ page: 'agent' })).toBe(false)

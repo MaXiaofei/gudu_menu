@@ -164,4 +164,34 @@ class RecipeAnswerLedgerTest {
         assertFalse(budget.allowed(RecipeTrialRunner.EVAL));
         org.mockito.Mockito.verifyNoInteractions(db);
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"day","month","stop"})
+    void rejectChangedLimitsBeforeDispatch(String change) {
+        var l = ledger();
+        var t = l.reserve(run,"DEV","D01",1,hash);
+        assertNotNull(t);
+        switch (change) {
+            case "day" -> f.options.daily = new java.math.BigDecimal("0.0001");
+            case "month" -> f.options.monthly = new java.math.BigDecimal("0.0001");
+            case "stop" -> f.db.sql.update("insert into sys_switch_log(switch_key,enabled) values ('agent.chat.enabled.mp',0),('agent.chat.enabled.mp',1)");
+        }
+        assertFalse(l.begin(t));
+        assertFalse(l.begin(t));
+        assertEquals(0,f.sum("reserved"));
+        assertEquals(0,f.sum("spent"));
+    }
+    @Test void lateAnswerIsBilledButCannotBeDeliveredAfterRestart() {
+        var l = ledger();
+        var t = l.reserve(run,"DEV","D01",1,hash);
+        assertTrue(l.begin(t));
+        f.db.sql.update("insert into sys_switch_log(switch_key,enabled) values ('ai.master.enabled.mp',0),('ai.master.enabled.mp',1)");
+        assertTrue(l.settle(t,10,3));
+        assertFalse(l.deliverable(t));
+        assertEquals(4400,f.sum("spent"));
+        assertEquals(0,f.sum("reserved"));
+        var next = l.reserve(UUID.randomUUID().toString(),"DEV","D01",1,hash);
+        assertTrue(l.begin(next));
+        assertTrue(l.settle(next,10,3));
+        assertTrue(l.deliverable(next));
+    }
 }

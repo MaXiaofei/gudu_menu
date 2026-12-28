@@ -73,7 +73,7 @@ public final class QwenProbe {
             report.put("output",reply.output());
             report.put("nano",store.total());
             report.put("settled",settled);
-            boolean active = store.enabled();
+            boolean active = store.enabled() && ledger.deliverable(ticket);
             String issue = response==null ? "TRANSPORT" : reply.issue()!=null ? reply.issue().name()
                     : !settled ? "SETTLEMENT" : !active ? "STOP" : "OK";
             report.put("issue",issue);

@@ -24,6 +24,13 @@ describe('小程序紧急关停与恢复', () => {
     expect(() => platformUpdate([master(false)], [master(false)], 'mp', true)).toThrow()
     expect(() => platformUpdate([master(false)], [master(true),other], 'mp', true)).toThrow()
   })
+  it('总控操作不能夹带覆盖其他端或子项的回执', () => {
+    const current = [master(true), off, other]
+    for (const extra of [{ ...other, platform: 'mp' as const, enabled: false }, { ...off, enabled: true }]) {
+      expect(() => platformUpdate(current, [master(false), extra], 'mp', false)).toThrow()
+      expect(current).toEqual([master(true), off, other])
+    }
+  })
   it('恢复文案说明仍然关闭的子项和已撤销的家庭不会自动启用', () => {
     expect(platformBatchCopy('mp',true).message).toMatch(/原.*设置/)
     expect(platformBatchCopy('mp',true).message).toContain('撤回')

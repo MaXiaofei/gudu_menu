@@ -51,6 +51,7 @@ class KnowledgeFixture {
         options.maxChunks = 100;
         options.rate = 150;
         db.sql.execute("create table sys_switch(switch_key varchar primary key,enabled int)");
+        db.sql.execute("create table sys_switch_log(id bigint auto_increment primary key,switch_key varchar(96),enabled int)");
         db.sql.update("insert into sys_switch values('agent.chat.enabled.mp',1)");
         db.sql.update(
                 "insert into recipe_cloud_grant values"

@@ -11,7 +11,9 @@ final class RecipeAnswerLedger {
     private final RecipeBudget budget;
     private final Clock clock;
 
-    record Ticket(String id, String month) {}
+    record Ticket(String id, String month, long shutdownEpoch) {
+        Ticket(String id, String month) { this(id, month, -1); }
+    }
 
     RecipeAnswerLedger(RecipeDatabase db, RecipeBudget budget, Clock clock) {
         this(db,budget,clock,QwenGeneration.FLASH_37);
@@ -65,6 +67,7 @@ final class RecipeAnswerLedger {
         if (!valid(run, phase, question, round, hash) || !allowed()) return null;
         try {
             return db.fresh(() -> {
+                long epoch = db.shutdownEpoch();
                 db.sql.update("insert into recipe_answer_run(run_id) values(?)"
                         + " on duplicate key update run_id=run_id", run);
                 lockRun(run);
@@ -115,7 +118,7 @@ final class RecipeAnswerLedger {
                         question_hash,state,input_nano_per_token,output_nano_per_token)
                         values(?,?,?,?,?,?,'RESERVED',?,?)
                         """, id,run,phase,question,round,hash,rates.input(),rates.output());
-                return new Ticket(id,month);
+                return new Ticket(id,month,epoch);
             });
         } catch (RuntimeException e) {
             return null;
@@ -141,7 +144,7 @@ final class RecipeAnswerLedger {
         return db.sql.queryForObject("""
                 select a.phase,a.input_nano_per_token,a.output_nano_per_token,c.space_id,c.rate_nano,c.reserved
                 from recipe_answer_attempt a join recipe_charge c on c.attempt=a.attempt
-                where a.attempt=? and c.month_key=? and c.purpose='ANSWER_EVAL' and c.actual is null
+                where a.attempt=? and c.month_key=? and c.purpose='ANSWER_EVAL'
                 """, (row,index) -> {
             for (var model : QwenGeneration.values()) {
                 if (sending && model!=generation) continue;
@@ -163,6 +166,16 @@ final class RecipeAnswerLedger {
         return begin(t, true);
     }
 
+    /** 调用方已锁定批次和月份，且核实票据尚未发出。 */
+    private void releaseUnsent(Ticket t, long hold) {
+        if (db.sql.update("update recipe_answer_attempt set state='RELEASED' where attempt=? and state='RESERVED'",t.id()) != 1
+                || db.sql.update("update recipe_charge set actual=0,tokens=0,cancelled=true where attempt=? and actual is null",
+                        t.id()) != 1
+                || db.sql.update("update recipe_month set reserved=reserved-? where month_key=? and reserved>=?",
+                        hold,t.month(),hold) != 1)
+            throw new IllegalStateException("未发预占不一致");
+    }
+
     /** 预留之后、发送之前发现原文失效，按未发释放。 */
     boolean begin(Ticket t, boolean current) {
         try {
@@ -178,16 +191,49 @@ final class RecipeAnswerLedger {
                         java.sql.Date.class,t.id()).toLocalDate();
                 Integer blocked = db.sql.queryForObject("select blocked from recipe_month where month_key=?",
                         Integer.class,t.month());
-                if (!current || !allowedCurrent() || blocked == null || blocked != 0 || !today.equals(billed)
-                        || !YearMonth.from(today).toString().equals(t.month())) {
-                    db.sql.update("update recipe_answer_attempt set state='RELEASED' where attempt=?",t.id());
-                    db.sql.update("update recipe_charge set actual=0,tokens=0,cancelled=true where attempt=?",
-                            t.id());
-                    db.sql.update("update recipe_month set reserved=reserved-? where month_key=?",hold,t.month());
+                Long committed = db.sql.queryForObject(
+                        "select spent+reserved from recipe_month where month_key=?", Long.class,t.month());
+                if (!current || !allowedCurrent() || t.shutdownEpoch() != db.shutdownEpoch()
+                        || blocked == null || blocked != 0 || !today.equals(billed)
+                        || !YearMonth.from(today).toString().equals(t.month())
+                        || committed == null || committed > budget.limit() || !budget.dailyFits(today,0)) {
+                    releaseUnsent(t,hold);
                     return false;
                 }
                 db.sql.update("update recipe_answer_attempt set state='SENT' where attempt=?",t.id());
                 return true;
+            });
+        } catch (RuntimeException e) {
+            // 复核读取失败时，只释放能够核实且仍未发送的预占。
+            try {
+                db.fresh(() -> {
+                    String run = runOf(t);
+                    if (run == null) return null;
+                    lockRun(run);
+                    lockMonth(t);
+                    if (!"RESERVED".equals(state(t))) return null;
+                    long hold = originalRates(t,true).hold();
+                    releaseUnsent(t,hold);
+                    return null;
+                });
+            } catch (RuntimeException ignored) {
+                // 无法核实的预占保留待核。
+            }
+            return false;
+        }
+    }
+
+    /** 已结算不代表仍可交付，关闭后恢复也不能复用旧票。 */
+    boolean deliverable(Ticket t) {
+        try {
+            return db.fresh(() -> {
+                String run = runOf(t);
+                if (run == null) return false;
+                lockRun(run);
+                lockMonth(t);
+                originalRates(t,false);
+                return "SETTLED".equals(state(t)) && allowedCurrent()
+                        && t.shutdownEpoch() == db.shutdownEpoch();
             });
         } catch (RuntimeException e) {
             return false;

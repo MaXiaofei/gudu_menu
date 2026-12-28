@@ -84,7 +84,8 @@ export function platformUpdate(
   current: FeatureSwitchState[], updated: FeatureSwitchState[], platform: FeaturePlatform, next: boolean,
 ): FeatureSwitchState[] {
   if (!updated.length || updated.some((s) => s.platform !== platform) ||
-    (platform === 'mp' && miniAiMaster(updated)?.enabled !== next)) {
+    // 小程序批量接口只返回总控一项，不能用附带行覆盖保留设置。
+    (platform === 'mp' && (updated.length !== 1 || miniAiMaster(updated)?.enabled !== next))) {
     throw new Error('未能确认开关状态，请刷新后核对')
   }
   const changes = new Map(updated.map((s) => [s.key, s]))
