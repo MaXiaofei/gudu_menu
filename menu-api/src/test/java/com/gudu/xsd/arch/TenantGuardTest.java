@@ -31,6 +31,9 @@ class TenantGuardTest {
 
     /** 手写 SQL 登记（类全名 → 审查结论见注释）。新增手写 SQL 必须先在此登记。 */
     static final Set<String> HANDWRITTEN_SQL_WHITELIST = Set.of(
+            // 创作按全局月份、调用编号核算，仅读写 recipe_month、recipe_charge。
+            "com.gudu.xsd.modules.dish.knowledge.NotebookGenerationBudget",
+            "com.gudu.xsd.modules.agent.application.notebook.RecipeNotebook",
             // 当日任务按家庭、账号、档案隔离；菜谱先验归属再查子项，成员与余量限本家。装配只传递业务数据源。
             "com.gudu.xsd.modules.agent.recipe.RecipeGate",
             "com.gudu.xsd.modules.agent.recipe.TaskMeter",

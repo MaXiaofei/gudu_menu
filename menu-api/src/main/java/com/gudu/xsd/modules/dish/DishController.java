@@ -35,14 +35,7 @@ public class DishController {
 
     /** 内容安全：菜谱名称、简介、步骤文字（用户可编辑并会展示；微信不可用降级规则）。 */
     private void screen(DishSaveDTO dto) {
-        if (dto == null) return;
-        java.util.List<String> texts = new java.util.ArrayList<>();
-        if (dto.getDish() != null) {
-            texts.add(dto.getDish().getName());
-            texts.add(dto.getDish().getNote());
-        }
-        if (dto.getSteps() != null) dto.getSteps().forEach(s -> texts.add(s.getText()));
-        contentSecurity.assertUserText(com.gudu.xsd.modules.contentsecurity.domain.model.ContentPurpose.DISH_TEXT, texts.toArray(new String[0]));
+        DishTextScreen.check(contentSecurity, dto);
     }
 
     /** 语义找菜请求：自然语言 query + 相似候选数/难度/时长过滤（均可选）。 */

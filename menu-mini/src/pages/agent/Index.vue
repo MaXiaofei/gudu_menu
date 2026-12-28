@@ -80,6 +80,10 @@
           </view>
         </template>
 
+        <view v-if="notebookOn && entryOn('agentChat')" class="prompts">
+          <view class="prompt" @click="go('/pkg-agent/Memory')"><text class="prompt-txt">口味记忆 ›</text></view>
+          <view class="prompt" @click="go('/pkg-agent/Creation')"><text class="prompt-txt">菜谱创作 ›</text></view>
+        </view>
         <!-- 快捷提问 -->
         <view class="sec">
           <view class="sec-head">
@@ -142,7 +146,8 @@ import { launchAuthDone } from '@/utils/loginRedirect'
 import RecommendView from '@/pages/recommend/parts/RecommendView.vue'
 import { FEATURES } from '@/config/features'
 import { ref, computed, watch, nextTick } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { notebookStatus } from '@/api/notebook'
+import { onHide, onShow } from '@dcloudio/uni-app'
 import { agentSuggestions, listSessions, setCurrentSession, type AgentSessionItem } from '@/api/agent'
 import { coverageLabel, type CDishCard } from '@/api/contract'
 import { heroCandidates, recommendHome } from '@/api/recommend'
@@ -222,7 +227,17 @@ onShow(async () => {
 })
 
 /** 按当前模式加载内容：推荐模式刷新推荐，咕嘟模式加载首屏。 */
+const notebookOn = ref(false)
+let notebookRun = 0
+onHide(() => { notebookRun++; notebookOn.value = false })
 async function refreshContent() {
+  const run = ++notebookRun
+  notebookOn.value = false
+  if (!recoMode.value && entryOn('agentChat')) {
+    notebookStatus().then(s => {
+      if (run === notebookRun) notebookOn.value = !!s.enabled
+    }).catch(() => {})
+  }
   if (recoMode.value) {
     await nextTick()
     recoRef.value?.refresh()

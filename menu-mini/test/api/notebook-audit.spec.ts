@@ -1,0 +1,40 @@
+import { expect, it, vi } from 'vitest'
+import { useNotebook } from '@/api/notebook'
+const request = vi.hoisted(() => vi.fn())
+vi.mock('@/utils/request', () => ({ request }))
+vi.mock('@/utils/family', () => ({ getCurrentFamilyId: () => 9, getAccountId: () => 3 }))
+vi.mock('@/utils/featureSwitch', () => ({ entryOn: () => true, loadFeatureSwitches: async () => {} }))
+vi.mock('@/utils/sensitiveConsent', () => ({ askModal: async () => true }))
+vi.mock('@dcloudio/uni-app', () => ({ onShow: vi.fn(), onHide: vi.fn(), onUnload: vi.fn() }))
+
+// 模拟另一端撤销主理人权限，家庭及账号本地值不变。
+it('审批因撤权被拒后清除他人的待审内容',async () => {
+  request.mockResolvedValueOnce({enabled:true,owner:true,cloud:false,family:'9',foods:[]})
+    .mockResolvedValueOnce([{id:4,version:1,state:'PENDING',body:'少油',mine:false}])
+    .mockRejectedValueOnce(new Error('当前操作不可用'))
+    .mockResolvedValueOnce({enabled:true,owner:false,cloud:false,family:'9',foods:[]})
+    .mockResolvedValueOnce([])
+  const page = useNotebook('FAMILY',vi.fn())
+  await page.reload()
+  expect(page.rows.value).toHaveLength(1)
+  await page.act('decide',{id:4,version:1,approve:true},'批准？')
+  expect(page.rows.value).toEqual([])
+  expect(page.status.value?.owner).not.toBe(true)
+  await page.reload()
+  expect(page.status.value?.owner).toBe(false)
+})
+
+it('翻页拒绝后清除编辑状态并阻止继续提交', async () => {
+  request.mockReset().mockResolvedValueOnce({enabled:true,owner:true,family:'9'})
+    .mockResolvedValueOnce(Array(50).fill({body:'少油'})).mockRejectedValueOnce(Error())
+  const clear = vi.fn()
+  const page = useNotebook('FAMILY',clear)
+  await page.reload()
+  clear.mockClear()
+  await page.nextPage()
+  expect(clear).toHaveBeenCalledOnce()
+  expect(page.rows.value).toEqual([])
+  expect(page.status.value).toBeUndefined()
+  await page.act('decide',{})
+  expect(request).toHaveBeenCalledTimes(3)
+})

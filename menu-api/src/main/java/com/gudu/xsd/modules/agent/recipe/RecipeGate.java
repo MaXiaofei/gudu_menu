@@ -64,6 +64,18 @@ final class RecipeGate {
         return events.isEmpty() ? 0 : events.get(0);
     }
 
+    long writeEpoch(boolean lock) {
+        var key = FeatureKey.RECIPE_WRITE.key(Platform.MP);
+        String suffix = lock ? " for update" : "";
+        var states = sql.queryForList("select enabled from sys_switch where switch_key=?" + suffix,
+                Integer.class,key);
+        if (states.isEmpty() ? !FeatureKey.RECIPE_WRITE.defaultEnabled(Platform.MP)
+                : !Integer.valueOf(1).equals(states.get(0))) throw denied();
+        var events = sql.queryForList("select id from sys_switch_log where switch_key=? and enabled=0 "
+                + "order by id desc limit 1" + suffix, Long.class,key);
+        return events.isEmpty() ? 0L : events.get(0);
+    }
+
     void require(long epoch, boolean meals, boolean shopping, boolean lock) {
         if (epoch != check(meals,shopping,lock)) throw denied();
     }

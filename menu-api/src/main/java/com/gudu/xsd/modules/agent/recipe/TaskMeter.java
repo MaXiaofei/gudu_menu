@@ -235,6 +235,40 @@ public final class TaskMeter {
         }
     }
 
+    /**
+     * Only the caller that committed this attempt may compensate a pre-transport denial.
+     * Once this method returns true, even a timeout must retain the charge for reconciliation.
+     */
+    public boolean authorizeDispatch(Claim claim, Runnable reserve, Runnable verify, Runnable cancelUnsent) {
+        Objects.requireNonNull(verify);
+        Objects.requireNonNull(cancelUnsent);
+        if (!sent(claim, reserve)) return false;
+        try {
+            transaction(() -> {
+                active(lock(task(claim)));
+                if (!attempt(claim).state.equals("SENT")) throw new Denied("NOT_DISPATCHABLE");
+                return null;
+            });
+            verify.run();
+            return true;
+        } catch (RuntimeException denied) {
+            try {
+                transaction(() -> {
+                    lock(task(claim));
+                    String state = attempt(claim).state;
+                    // stop() can classify this attempt as UNKNOWN during the preflight.
+                    if (!state.equals("SENT") && !state.equals("UNKNOWN")) throw new Denied("NOT_DISPATCHABLE");
+                    cancelUnsent.run();
+                    updateState(claim, "RELEASED");
+                    return null;
+                });
+            } catch (RuntimeException cleanup) {
+                denied.addSuppressed(cleanup);
+            }
+            throw denied;
+        }
+    }
+
     public void release(Claim claim) {
         transaction(() -> {
             lock(task(claim));

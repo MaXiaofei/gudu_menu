@@ -7,7 +7,7 @@
 | 一期 · 菜谱知识 | 检索、索引迁移及配套授权和关停已提交开发分支 | [检索 20 项](../upgrade-recipe-knowledge/tasks.md) · [迁移 12 项](../migrate-public-recipe-index/tasks.md) · [小程序 9 项](../connect-mini-recipe-consent/tasks.md) |
 | 二期 · 有据回答 | 本地问答和食材复核已推送。已换千问 3.8 快速版，最新时序和回归 20/20，独立组 7/8，真实冲突 7/7 | [本地问答 8 项](../add-grounded-recipe-answers/tasks.md) · [当前任务](tasks.md#20-单次选证与独立验收) · [3.8 独立验收](flash38-validation.md#q31-独立验收与结论) · [五批实测和交付记录](opposition-validation.md#第五次联验与交付结论) · [食材校验](../../../menu-api/docs/recipe-ingredient-evidence.md) |
 | 三期 · 多智能体 | 已实现三组内部编排与两种独立操作，隔离千问开发 6/6、独立 18/18。两轮追加复验已完成，累计 30 项。库存归属、限时组合、单位绑定与编辑后撤销已通过本地验证，入口默认关闭 | [三期任务](../compare-recipe-agents/tasks.md) · [追加复验](../compare-recipe-agents/verification.md) · [对照结果](../compare-recipe-agents/results.md) · [调度方案](../upgrade-recipe-knowledge/agent-routing.md) |
-| 四期 · 记忆与创作 | 已规划，待验证授权、遗忘、草稿和食材依据 | [分期要求](../upgrade-recipe-knowledge/evaluation.md#7-六期组合验收) |
+| 四期 · 记忆与创作 | 记忆、审批、创作草稿及正式家庭菜谱保存已接通，默认关闭。独立私有知识闭环按用户决定暂缓 | [四期任务](../integrate-recipe-notebook/tasks.md) · [验证记录](../integrate-recipe-notebook/verification.md) |
 | 五期 · 关停与费用 | 先期已有部分控制，仍需全入口联动和总费用验收 | [配套关停](../connect-mini-recipe-consent/tasks.md) |
 | 六期 · 切换与废弃 | 待新旧对比、回退验证后再切换和标记废弃 | [组合验收](../upgrade-recipe-knowledge/evaluation.md#7-六期组合验收) |
 

@@ -34,6 +34,35 @@ class TaskMeterTest {
         meter.settle(c,input,output);
         return c;
     }
+    @Test void onlyDispatchOwnerCanCancelBeforeTransport() {
+        var task=start(Budget.SINGLE_ACTION);
+        var claim=reserve(task,10,10,false,"once");
+        var cancellations=new AtomicInteger();
+        Runnable cancel=()->cancellations.incrementAndGet();
+        assertTrue(meter.authorizeDispatch(claim,()->{},()->{},cancel));
+        assertFalse(meter.authorizeDispatch(claim,()->fail("repeat"),()->fail("repeat"),cancel));
+        meter.unknown(claim);
+        assertThrows(Denied.class,()->meter.authorizeDispatch(claim,()->{},()->{},cancel));
+        assertEquals(0,cancellations.get());
+        assertEquals(1,meter.stats(task).pending());
+        assertEquals(35000,meter.stats(task).reservedCost());
+    }
+
+    @Test void failedCancellationRollsBackBothRecords() {
+        var task=start(Budget.SINGLE_ACTION);
+        var claim=reserve(task,10,10,false,"rollback");
+        var db=new org.springframework.jdbc.core.JdbcTemplate(ds);
+        db.execute("create table simulated_hold(amount bigint)");
+        var denied=assertThrows(Denied.class,()->meter.authorizeDispatch(claim,
+                ()->db.update("insert into simulated_hold values (35000)"),
+                ()->{throw new Denied("closed");},
+                ()->{db.update("update simulated_hold set amount=0"); throw new IllegalStateException("failed");}));
+        assertEquals(1,denied.getSuppressed().length);
+        assertEquals(35000L,db.queryForObject("select amount from simulated_hold",Long.class));
+        assertEquals(35000L,meter.stats(task).reservedCost());
+        assertFalse(meter.authorizeDispatch(claim,()->fail("repeat"),()->fail("repeat"),()->fail("repeat")));
+    }
+
     @Test void exactTokenBoundariesAndAttemptReplay() {
         var t=start(Budget.COMPLEX);
         var c=send(t,15000,1800,"a");

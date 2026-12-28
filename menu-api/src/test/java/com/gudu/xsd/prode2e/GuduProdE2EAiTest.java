@@ -588,4 +588,13 @@ class GuduProdE2EAiTest extends ProdE2EBase {
         for (JsonNode d : get(token, "/menu/" + menuId).get("data").get("dishes")) ids.add(d.get("dishId").asLong());
         return ids;
     }
+
+    @Test
+    void notebookCreationWithoutConsentIsDenied() {
+        var response = exchange(loginAdmin(),"/agent/notebook/create",HttpMethod.POST,
+                Map.of("request","notebookdenied","foods",List.of("黄瓜","食盐"),
+                        "taste","清淡","method","凉拌","people",2,"minutes",15,"cloud",true,"confirmed",false),
+                Map.of("X-Client","mp-weixin","X-Notebook-Family","-1"));
+        assertThat(response.path("code").asInt()).isNotZero();
+    }
 }

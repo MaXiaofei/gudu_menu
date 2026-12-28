@@ -27,6 +27,7 @@ public final class TenantTables {
             "daily_log", "daily_log_item",
             "review", "review_score",
             "dish_draft", "dish_history",
+            "recipe_personal_memory", "recipe_family_memory", "recipe_creation_draft", "recipe_draft_proof", "recipe_draft_save",
             "meal_plan", "meal_plan_item", "meal_plan_draft", "meal_plan_slot");
 
     private TenantTables() {

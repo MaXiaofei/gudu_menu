@@ -276,6 +276,8 @@
     {
       "root": "pkg-agent",
       "pages": [
+        { "path": "Memory", "style": { "navigationBarTitleText": "口味记忆" } },
+        { "path": "Creation", "style": { "navigationBarTitleText": "菜谱创作" } },
         // #ifndef MP-WEIXIN
         {
           "path": "Voice",

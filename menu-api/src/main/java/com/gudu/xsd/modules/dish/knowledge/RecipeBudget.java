@@ -311,4 +311,37 @@ where attempt=?
                     return true;
                 });
     }
+
+    /** 预占已计入月行和日明细，发送时只核对余额，不再增加一次预占。 */
+    boolean canSend(Ticket ticket) {
+        return canSend(ticket, 0);
+    }
+
+    boolean canSend(Ticket ticket, long expectedHold) {
+        try {
+            return db.fresh(() -> {
+                var rows = db.sql.query("""
+                        select spent,reserved,blocked from recipe_month
+                        where month_key=? for update
+                        """, (r, n) -> new long[] {r.getLong(1), r.getLong(2), r.getLong(3)},
+                        ticket.month());
+                if (rows.size() != 1) return false;
+                long[] month = rows.get(0);
+                LocalDate day = today();
+                if (month[2] != 0 || month[0] < 0 || month[1] < 0
+                        || month[0] > limit() || month[1] > limit() - month[0]
+                        || !YearMonth.from(day).toString().equals(ticket.month())) return false;
+                var holds = db.sql.queryForList("""
+                        select reserved from recipe_charge where attempt=? and month_key=?
+                        and rate_nano=? and billed_on=? and actual is null and cancelled=false
+                        and reserved>0
+                        """, Long.class, ticket.id(), ticket.month(), ticket.rate(), day);
+                return holds.size() == 1 && holds.get(0) <= month[1]
+                        && (expectedHold == 0 || holds.get(0) == expectedHold)
+                        && dailyFits(day, 0) && day.equals(today());
+            });
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
 }

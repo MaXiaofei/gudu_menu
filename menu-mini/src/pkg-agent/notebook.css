@@ -1,0 +1,12 @@
+.book { min-height:100vh; background:var(--bg); padding:var(--space-lg); color:var(--title); font-size:var(--fs-md); box-sizing:border-box; }
+.sheet { background:var(--card); padding:var(--space-lg); border-radius:var(--radius-lg); margin-bottom:var(--space-md); }
+.heading { font-size:var(--fs-h3); font-weight:700; margin-bottom:var(--space-sm); }
+.note { color:var(--body); font-size:var(--fs-sm); line-height:1.65; margin:var(--space-sm) 0; }
+.line { border-bottom:1px solid var(--border); padding:var(--space-md) 0; overflow-wrap:anywhere; }
+.actions { display:flex; flex-wrap:wrap; gap:var(--space-sm); margin:var(--space-sm) 0; }
+button { font-size:var(--fs-md); margin:0; color:var(--primary-deep); background:var(--card); border-radius:var(--radius-pill); }
+button::after { border:1px solid var(--border); }
+button.selected { background:var(--primary); color:var(--on-primary); }
+button.remove { color:var(--error); }
+input, textarea { background:var(--bg); padding:var(--space-md); border-radius:var(--radius-md); margin:var(--space-sm) 0; width:auto; }
+textarea { min-height:72px; }
